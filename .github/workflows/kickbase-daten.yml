@@ -1,0 +1,54 @@
+name: Kickbase-Daten aktualisieren
+
+on:
+  schedule:
+    # Abends nach dem Marktwert-Update um 22 Uhr: Marktwerte aller Spieler (Zeiten in UTC: 21:35 = 22:35 Winterzeit)
+    - cron: "35 21 * * *"
+    # Morgens gegen 7 Uhr: Transfermarkt eurer Liga (5:55 UTC = 6:55 Winterzeit, GitHub startet meist ein paar Minuten später)
+    - cron: "55 5 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "values = Marktwerte, market = Transfermarkt, both = beides"
+        type: choice
+        options: [both, values, market]
+        default: both
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kickbase-daten
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Daten von Kickbase holen
+        env:
+          KICKBASE_EMAIL: ${{ secrets.KICKBASE_EMAIL }}
+          KICKBASE_PASSWORD: ${{ secrets.KICKBASE_PASSWORD }}
+          KICKBASE_LEAGUE: ${{ secrets.KICKBASE_LEAGUE }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (github.event.schedule == '35 21 * * *' && 'values' || 'market') }}
+        run: python scripts/fetch_kickbase.py
+
+      - name: Neue Daten speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/players.json
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen."
+          else
+            git commit -m "Kickbase-Daten aktualisiert"
+            git pull --rebase --autostash
+            git push
+          fi

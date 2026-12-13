@@ -17,6 +17,7 @@
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fill:#7676801f;--ink:#000;--mute:#3c3c4399;--sep:#3c3c434a;--blue:#007aff;--green:#34c759;--red:#ff3b30;--orange:#ff9500;--bar:#f9f9f9d9;--thumb:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fill:#7676803d;--ink:#fff;--mute:#ebebf599;--sep:#54545899;--blue:#0a84ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a;--bar:#1d1d1fd9;--thumb:#636366}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-user-select:none;user-select:none;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px));font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 button{font:inherit;cursor:pointer;color:inherit}
@@ -43,6 +44,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
 .pr b{font-weight:600}
 .trk{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;display:flex}
 .trk i{display:block;height:100%}
+.kbn{font-size:13px;color:var(--mute);margin:12px 0 0}
 </style>
 <section class="view" id="vPlan">
   <div class="nb"><button class="link" id="openSet">Budget &amp; Backup</button></div>
@@ -53,6 +55,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
     <div class="hr"></div>
     <div class="pr"><span>Top-3-Topf</span><b id="potTxt"></b></div>
     <div class="trk"><i id="potPaid" style="background:var(--green)"></i><i id="potPlan"></i></div>
+    <p class="kbn" id="kbInfo"></p>
   </div>
 
 <style>
@@ -62,19 +65,24 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
 .rk{width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:600}
 .rk.b{background:var(--fill);color:var(--mute)}
 .rk.on{background:var(--orange);color:#fff}
+.rk.ps{font-size:13px}
 .nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ip{font-size:13px;font-weight:600;color:var(--blue);margin-left:4px}
 .mt{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
 .st{font-weight:500}.st.Geboten{color:var(--blue)}.st.Gekauft{color:var(--green)}.st.Verloren{color:var(--red)}
+.s-bad{color:var(--red);font-weight:500}.s-warn{color:var(--orange);font-weight:500}
+.mk{color:var(--blue);font-weight:600}
+.tr.up{color:var(--green)}.tr.dn{color:var(--red)}
 .pz{text-align:right;font-weight:600}
 .pz small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
 .pz.no{color:var(--mute);font-weight:400;font-size:15px}
 .chev{width:8px;height:13px;color:var(--sep)}
 .grp+.grp{margin-top:12px}
-.empty{padding:22px 16px;text-align:center;color:var(--mute);font-size:15px}
+.empty{padding:22px 16px;text-align:center;color:var(--mute);font-size:15px;margin:0}
 .addr{width:100%;min-height:50px;background:var(--card);border:0;border-radius:12px;color:var(--blue);font-size:17px;margin-top:12px}
 </style>
   <div class="hd">Top-Ziele</div>
-  <div id="tops"><div class="grp"><p class="empty">Lade …</p></div></div>
+  <div id="tops"></div>
   <p class="ft">In dieser Reihenfolge holen. Wird ein Ziel verloren, rückt Plan B nach.</p>
   <div class="hd">Preis-Leistung</div>
   <div id="vals"></div>
@@ -82,24 +90,48 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
 </section>
 
 <style>
+.srch{display:flex;align-items:center;gap:6px;background:var(--fill);border-radius:10px;padding:0 10px;min-height:40px}
+.srch svg{width:16px;height:16px;color:var(--mute);flex:none}
+.srch input{flex:1;border:0;background:none;color:var(--ink);font:inherit;min-height:40px;padding:0;-webkit-user-select:text;user-select:text}
+.srch input::placeholder{color:var(--mute)}
+.srch input::-webkit-search-cancel-button{display:none}
+.tools{display:grid;gap:10px;margin-top:10px}
 .fm{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;scroll-snap-type:x proximity}
 .fm::-webkit-scrollbar{display:none}
 .fm button{flex:none;min-height:36px;padding:0 14px;border-radius:18px;border:0;background:var(--card);font-size:15px;font-weight:500;scroll-snap-align:start}
 .fm button[aria-pressed=true]{background:var(--blue);color:#fff}
+.srt{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:12px 16px 7px}
+.srt select{border:0;background:none;color:var(--blue);font:inherit;font-size:15px;min-height:36px;text-align:right;appearance:none;padding:0}
+</style>
+<section class="view" id="vPl" hidden>
+  <div class="nb"><button class="link" id="reload">Neu laden</button></div>
+  <h1>Spieler</h1>
+  <label class="srch" for="q"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg><input id="q" type="search" placeholder="Name oder Verein" autocomplete="off" enterkeyhint="search"></label>
+  <div class="tools">
+    <div class="seg" id="sFlt"><button type="button" data-v="all">Alle</button><button type="button" data-v="mkt" id="mktBtn">Transfermarkt</button></div>
+    <div class="fm" id="posF"></div>
+  </div>
+  <div class="srt"><span id="plCount"></span><label>Sortieren: <select id="sort"><option value="ap">Punkteschnitt</option><option value="val">Preis-Leistung</option><option value="mv">Marktwert</option><option value="tr">Trend</option></select></label></div>
+  <div id="plList"></div>
+  <p class="ft" id="plInfo"></p>
+</section>
+
+<style>
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
 .sum div{padding:12px 14px;position:relative}
 .sum div+div::before{content:"";position:absolute;left:0;top:12px;bottom:12px;border-left:1px solid var(--sep);transform:scaleX(.5)}
 .sum b{display:block;font-size:22px;font-weight:700}
 .sum span{font-size:13px;color:var(--mute)}
-.pitch{margin-top:12px;padding:22px 6px;display:grid;gap:20px;position:relative}
+.pitch{margin-top:12px;padding:22px 6px;display:grid;gap:16px;position:relative}
 .pitch::before{content:"";position:absolute;inset:10px;border:1px solid var(--sep);border-radius:8px}
 .pitch::after{content:"";position:absolute;left:10px;right:10px;top:50%;border-top:1px solid var(--sep)}
-.ci{position:absolute;left:50%;top:50%;width:64px;height:64px;border:1px solid var(--sep);border-radius:50%;transform:translate(-50%,-50%)}
-.pl{display:flex;justify-content:space-around;align-items:flex-start;position:relative;z-index:1;height:78px}
+.pl{display:flex;justify-content:space-around;align-items:flex-start;position:relative;z-index:1;height:88px}
 .sl{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;max-width:84px;padding:0;min-height:44px}
 .av{width:46px;height:46px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:600;box-shadow:0 0 0 3px var(--card)}
 .sl.op .av{background:var(--card);color:var(--mute);border:1.5px dashed var(--sep);box-shadow:none;font-size:22px;font-weight:400}
 .sl.own .av{background:var(--green)}
+.sl.inj .av{box-shadow:0 0 0 3px var(--red)}
+.sl.dbt .av{box-shadow:0 0 0 3px var(--orange)}
 .sn{font-size:13px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp{font-size:13px;color:var(--mute);margin-top:-2px}
 .btn{width:100%;min-height:50px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-size:17px;font-weight:600;margin-top:16px}
@@ -113,19 +145,20 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
     <div><b id="luRest"></b><span>Mio übrig</span></div>
     <div><b id="luOpen"></b><span>Plätze offen</span></div>
   </div>
-  <div class="grp pitch" id="pitchWrap"><span class="ci"></span><div id="pitch" style="display:contents"></div></div>
-  <p class="ft">Grün = gekauft. Preis = Kaufpreis, sonst dein Max-Gebot. Platz antippen zum Wählen.</p>
+  <div class="grp pitch" id="pitch"></div>
+  <p class="ft">Grün = gekauft, roter Ring = fällt aus, oranger Ring = fraglich. Preis = Kaufpreis, sonst dein Max-Gebot.</p>
   <button class="btn" id="autoBtn">Freie Plätze füllen</button>
 </section>
 
 <style>
-.tab{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 16px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
-.tab a{flex:1;max-width:200px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:500}
+.tab{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+.tab a{flex:1;max-width:180px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:500}
 .tab svg{width:26px;height:26px}
 .tab a[aria-current=page]{color:var(--blue)}
 </style>
 <nav class="tab">
   <a href="#plan" id="nPlan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>Transfers</a>
+  <a href="#spieler" id="nPl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>Spieler</a>
   <a href="#aufstellung" id="nLu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3" width="17" height="18" rx="2.5"/><path d="M3.5 12h17"/><circle cx="12" cy="12" r="3"/></svg>Aufstellung</a>
 </nav>
 
@@ -140,7 +173,8 @@ form{padding:0 16px calc(24px + env(safe-area-inset-bottom,0px))}
 .sh .link:first-child{justify-self:start}
 .f{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;min-height:48px;padding:0 16px;position:relative}
 .f+.f::before{content:"";position:absolute;top:0;right:0;left:16px;border-top:1px solid var(--sep);transform:scaleY(.5)}
-.f label{white-space:nowrap}
+.f label,.f>span:first-child{white-space:nowrap}
+.f .v{text-align:right;color:var(--mute);padding:12px 0}
 .f input,.f select{-webkit-user-select:text;user-select:text;border:0;background:none;color:var(--ink);font:inherit;text-align:right;width:100%;min-height:44px;padding:0;appearance:none}
 .f input::placeholder{color:var(--mute)}
 .f select{color:var(--mute);text-align-last:right}
@@ -163,22 +197,27 @@ label.pk{cursor:pointer}
 <dialog id="dlg">
   <div class="gr"></div>
   <form id="f">
-    <div class="sh"><button type="button" class="link" data-close>Abbrechen</button><h2 id="dt">Spieler</h2><button class="link">Sichern</button></div>
+    <div class="sh"><button type="button" class="link" data-close>Abbrechen</button><h2 id="dt">Spieler</h2><button class="link" id="saveBtn">Sichern</button></div>
     <div class="grp">
       <div class="f"><label for="fName">Name</label><input id="fName" placeholder="Spielername" autocomplete="off"></div>
-      <div class="f"><label for="fClub">Verein</label><input id="fClub" placeholder="optional" autocomplete="off"></div>
+      <div class="f" id="clubRow"><label for="fClub">Verein</label><input id="fClub" placeholder="optional" autocomplete="off"></div>
       <div class="f"><label for="fRank">Rolle</label><select id="fRank"></select></div>
     </div>
     <div class="hd">Status</div>
     <div class="seg" id="sStatus"></div>
+    <div id="kbWrap" hidden>
+      <div class="hd">Aus Kickbase</div>
+      <div class="grp" id="kbBox"></div>
+      <p class="ft" id="kbStand"></p>
+    </div>
     <div class="hd">Werte in Mio</div>
     <div class="grp">
-      <div class="f"><label for="fMw">Marktwert</label><input id="fMw" inputmode="decimal" placeholder="–"></div>
       <div class="f"><label for="fPaid">Kaufpreis</label><input id="fPaid" inputmode="decimal" placeholder="–"></div>
-      <div class="f"><label for="fPts">Punkte</label><input id="fPts" inputmode="numeric" placeholder="–"></div>
-      <div class="f"><label for="fGames">Spiele</label><input id="fGames" inputmode="numeric" placeholder="–"></div>
+      <div class="f man"><label for="fMw">Marktwert</label><input id="fMw" inputmode="decimal" placeholder="–"></div>
+      <div class="f man"><label for="fPts">Punkte</label><input id="fPts" inputmode="numeric" placeholder="–"></div>
+      <div class="f man"><label for="fGames">Spiele</label><input id="fGames" inputmode="numeric" placeholder="–"></div>
     </div>
-    <div class="hd">Position und Priorität</div>
+    <div class="hd" id="ppHd">Position und Priorität</div>
     <div class="sw"><div class="seg" id="sPos"></div><div class="seg" id="sPrio"></div><p>A = Muss-Kauf · B = gerne · C = nur Schnäppchen</p></div>
     <div class="calc"><span>Max-Gebot</span><b id="fBid">–</b></div>
     <div class="hd">Notiz</div>
@@ -210,7 +249,7 @@ label.pk{cursor:pointer}
       <label class="pk" for="bkFile"><span style="color:var(--blue)">Backup laden</span><span></span><span class="ck">›</span></label>
     </div>
     <input type="file" id="bkFile" accept="application/json,.json,.txt" hidden>
-    <p class="ft">Deine Daten liegen nur auf diesem Gerät. Sichere ab und zu ein Backup in der Dateien-App.</p>
+    <p class="ft">Dein Plan liegt nur auf diesem Gerät. Sichere ab und zu ein Backup in der Dateien-App.</p>
     <p class="err" id="sErr"></p>
   </form>
 </dialog>
@@ -220,7 +259,7 @@ label.pk{cursor:pointer}
   <form id="pf">
     <div class="sh"><button type="button" class="link" id="clearSlot">Leeren</button><h2 id="pt">Platz</h2><button type="button" class="link" data-close>Fertig</button></div>
     <div class="grp" id="plist"></div>
-    <button type="button" class="addr" id="newP">Neuen Spieler anlegen</button>
+    <button type="button" class="addr" id="newP">Spieler suchen</button>
   </form>
 </dialog>
 
@@ -228,134 +267,233 @@ label.pk{cursor:pointer}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{maximumFractionDigits:1});
+const fmt=n=>n==null||isNaN(n)?'–':Number(n).toLocaleString('de-DE',{maximumFractionDigits:1});
 const num=v=>{v=String(v??'').trim().replace(',','.');if(v==='')return null;const n=parseFloat(v);return isNaN(n)?null:n};
 const STAT=['Beobachten','Geboten','Gekauft','Verloren'],POS=['TW','ABW','MF','ST'],PRIO=['A','B','C'];
+const POSN={1:'TW',2:'ABW',3:'MF',4:'ST'};
+const ST={1:['Verletzt','bad'],2:['Angeschlagen','warn'],4:['Aufbautraining','warn'],8:['Rotsperre','bad'],16:['Gelb-Rot-Sperre','bad'],32:['Gelbsperre','bad'],128:['Nicht mehr in der Liga','bad'],256:['Abwesend','bad']};
+const UNAV=new Set([1,4,8,16,32,128,256]);
 const DEF={budget:200,top3:125,sA:20,sB:10,sC:3};
 const FORMS=['4-4-2','4-2-4','3-4-3','4-3-3','5-3-2','3-5-2','5-4-1','4-5-1','3-6-1','5-2-3'];
 const CHEV='<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>';
-const KEY='kickbase-plan-v1';
+const KEY='kickbase-plan-v1',KBKEY='kickbase-data-v1';
 const SEED={set:{budget:200,top3:125,sA:20,sB:10,sC:3},
  lu:{formation:'4-4-2',slots:{TW:[null],ABW:[null,null,null,null],MF:['kimmich','veerman',null,null],ST:['schick',null]}},
  players:[
-  {id:'kimmich',name:'Joshua Kimmich',club:'FC Bayern',pos:'MF',prio:'A',status:'Beobachten',mw:53.4,paid:null,pts:1950,games:10,note:'MW Stand 12.12.',rank:1,altFor:null,order:1},
-  {id:'veerman',name:'Joey Veerman',club:'BVB',pos:'MF',prio:'A',status:'Beobachten',mw:null,paid:null,pts:null,games:null,note:'MW und Punkte aus der App eintragen',rank:2,altFor:null,order:2},
-  {id:'schick',name:'Patrik Schick',club:'Leverkusen',pos:'ST',prio:'A',status:'Beobachten',mw:35.4,paid:null,pts:2069,games:12,note:'MW Stand 12.12.',rank:3,altFor:null,order:3},
+  {id:'kimmich',name:'Joshua Kimmich',club:'FC Bayern',pos:'MF',prio:'A',status:'Beobachten',mw:53.4,paid:null,pts:1950,games:10,note:'',rank:1,altFor:null,order:1},
+  {id:'veerman',name:'Joey Veerman',club:'BVB',pos:'MF',prio:'A',status:'Beobachten',mw:null,paid:null,pts:null,games:null,note:'',rank:2,altFor:null,order:2},
+  {id:'schick',name:'Patrik Schick',club:'Leverkusen',pos:'ST',prio:'A',status:'Beobachten',mw:35.4,paid:null,pts:2069,games:12,note:'',rank:3,altFor:null,order:3},
   {id:'pavlovic',name:'Aleksandar Pavlović',club:'FC Bayern',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1938,games:11,note:'',rank:null,altFor:'kimmich',order:4},
   {id:'maza',name:'Ibrahim Maza',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:null,games:null,note:'',rank:null,altFor:'veerman',order:5},
   {id:'garcia',name:'Aleix García',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1918,games:12,note:'',rank:null,altFor:'schick',order:6}]};
 let players=[],set={...DEF},edit=null,form={},pick=null;
 let lu={formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[]}};
+const KB={ok:false,players:[],by:new Map(),market:new Map(),teams:{},updated:null,mupd:null,loaded:0};
+const ui={q:'',flt:'all',pos:'Alle',sort:'ap',limit:60};
+
 function load(d){players=Array.isArray(d.players)?d.players.filter(p=>p&&p.id&&p.name):[];set={...DEF,...(d.set||{})};
   const l=d.lu||{};lu={formation:FORMS.includes(l.formation)?l.formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[],...(l.slots||{})}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,players,set,lu}));return true}catch(e){return false}}
 {let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}load(d||SEED);if(!d)save()}
 
-const bid=p=>p.mw==null?null:p.mw*(1+(set['s'+(p.prio||'B')]??0)/100);
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/ø/g,'o').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim();
+const last=n=>String(n).trim().split(/\s+/).slice(-1)[0];
+const ini=n=>String(n).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const when=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+
+/* ---------- Kickbase-Daten ---------- */
+const K=p=>p&&p.kb?KB.by.get(String(p.kb))||null:null;
+const team=k=>k?KB.teams[k.t]||'':'';
+const mkt=id=>{const m=KB.market.get(String(id));return m&&(!m.exp||Date.parse(m.exp)>Date.now())?m:null};
+const mwOf=p=>{const k=K(p);return k&&k.mv?k.mv/1e6:p.mw};
+const avgOf=p=>{const k=K(p);if(k)return k.ap||0;return p.pts!=null&&p.games?p.pts/p.games:0};
+const ptsOf=p=>{const k=K(p);return k&&k.tp!=null?k.tp:p.pts};
+const gamesOf=p=>{const k=K(p);return k&&k.g!=null?k.g:p.games};
+const clubOf=p=>team(K(p))||p.club||'';
+const stHtml=k=>{if(!k||!k.st)return'';const s=ST[k.st]||['Nicht fit','warn'];return `<span class="s-${s[1]}">${s[0]}</span>`};
+const trHtml=d=>{if(!d)return'';const a=Math.abs(d),v=a<1e6?Math.round(a/1e3)+' Tsd':fmt(a/1e6)+' Mio';return `<span class="tr ${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${v}</span>`};
+const leftTxt=m=>{if(!m.exp)return'Markt';const ms=Date.parse(m.exp)-Date.now(),h=Math.floor(ms/36e5),d=Math.floor(h/24);return d?`Markt · ${d} T ${h%24} Std`:h?`Markt · ${h} Std`:`Markt · ${Math.max(1,Math.round(ms/6e4))} Min`};
+const mkHtml=id=>{const m=mkt(id);return m?`<span class="mk">${leftTxt(m)}</span>`:''};
+
+function setKB(d){
+  KB.players=(Array.isArray(d.players)?d.players:[]).filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
+  KB.by=new Map(KB.players.map(p=>[p.id,p]));
+  KB.market=new Map((Array.isArray(d.market)?d.market:[]).filter(m=>m&&m.id!=null).map(m=>[String(m.id),m]));
+  KB.teams=d.teams&&typeof d.teams==='object'?d.teams:{};KB.updated=d.updated||null;KB.mupd=d.market_updated||null;KB.ok=KB.players.length>0;
+}
+function findKB(p){
+  const n=norm(p.name);let c=KB.players.filter(k=>norm(k.n)===n);if(c.length===1)return c[0];
+  const l=norm(last(p.name));c=KB.players.filter(k=>norm(k.ln||k.n)===l||norm(last(k.n))===l);if(c.length===1)return c[0];
+  if(c.length>1&&p.club){const cl=norm(p.club);const c2=c.filter(k=>{const t=norm(team(k));return t&&(cl.includes(t)||t.includes(cl))});if(c2.length===1)return c2[0]}
+  return null;
+}
+function dropFromLineup(id){for(const k in lu.slots)lu.slots[k]=lu.slots[k].map(x=>x===id?null:x)}
+function linkPlan(){
+  if(!KB.ok)return;let ch=false;
+  for(const p of players){
+    if(p.kb&&!KB.by.has(String(p.kb)))continue;
+    if(!p.kb){const k=findKB(p);if(!k)continue;p.kb=k.id;ch=true}
+    const k=K(p),ps=POSN[k.pos];
+    if(ps&&ps!==p.pos){dropFromLineup(p.id);p.pos=ps;ch=true}
+  }
+  if(ch)save();
+}
+async function loadKB(){
+  KB.loaded=Date.now();let d=null;
+  try{const r=await fetch('data/players.json',{cache:'no-store'});if(r.ok){d=await r.json();try{localStorage.setItem(KBKEY,JSON.stringify(d))}catch(e){}}}catch(e){}
+  if(!d){try{d=JSON.parse(localStorage.getItem(KBKEY))}catch(e){}}
+  if(d)setKB(d);
+  linkPlan();render();renderPl();
+}
+
+/* ---------- Plan ---------- */
+const bid=p=>{const mv=mwOf(p);return mv==null?null:mv*(1+(set['s'+(p.prio||'B')]??0)/100)};
 const tops=()=>players.filter(p=>[1,2,3].includes(p.rank)).sort((a,b)=>a.rank-b.rank);
 const altOf=t=>players.find(p=>p.altFor===t.id);
 const byId=id=>players.find(p=>p.id===id);
-const cost=p=>p.status==='Gekauft'?(p.paid??p.mw??0):(bid(p)??p.mw??0);
-const avgOf=p=>p.pts!=null&&p.games?p.pts/p.games:0;
-const last=n=>String(n).trim().split(/\s+/).slice(-1)[0];
-const ini=n=>String(n).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const cost=p=>p.status==='Gekauft'?(p.paid??mwOf(p)??0):(bid(p)??mwOf(p)??0);
 
 function row(p,cls,lab,extra){
-  const b=bid(p),avg=avgOf(p),bought=p.status==='Gekauft';
-  const meta=[p.status!=='Beobachten'?`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`:'',esc(p.pos||''),p.club?esc(p.club):'',avg?'Ø '+fmt(avg):''].filter(Boolean).join(' · ');
-  const pz=bought?`<span class="pz">${fmt(p.paid??p.mw)}<small>bezahlt</small></span>`:b!=null?`<span class="pz">${fmt(b)}<small>max · MW ${fmt(p.mw)}</small></span>`:'<span class="pz no">MW fehlt</span>';
+  const b=bid(p),avg=avgOf(p),k=K(p),bought=p.status==='Gekauft';
+  const meta=[p.status!=='Beobachten'?`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`:'',stHtml(k),k?mkHtml(k.id):'',esc(p.pos||''),avg?'Ø '+fmt(Math.round(avg)):'',k?trHtml(k.d):'',esc(clubOf(p))].filter(Boolean).join(' · ');
+  const pz=bought?`<span class="pz">${fmt(p.paid??mwOf(p))}<small>bezahlt</small></span>`:b!=null?`<span class="pz">${fmt(b)}<small>max · MW ${fmt(mwOf(p))}</small></span>`:'<span class="pz no">MW fehlt</span>';
   return `<button class="row${extra||''}" data-id="${esc(p.id)}"><span class="rk ${cls}">${lab}</span><span><div class="nm">${esc(p.name)}</div><div class="mt">${meta}</div></span>${pz}${CHEV}</button>`;
 }
 function render(){
-  const spent=players.filter(p=>p.status==='Gekauft').reduce((s,p)=>s+(p.paid??p.mw??0),0);
+  const spent=players.filter(p=>p.status==='Gekauft').reduce((s,p)=>s+(p.paid??mwOf(p)??0),0);
   $('rest').textContent=fmt(set.budget-spent);$('bud').textContent=fmt(set.budget);
   let pPaid=0,pPlan=0;
   for(const t of tops()){const a=altOf(t);
-    if(t.status==='Gekauft')pPaid+=t.paid??t.mw??0;
-    else if(t.status==='Verloren'&&a){if(a.status==='Gekauft')pPaid+=a.paid??a.mw??0;else pPlan+=bid(a)??0}
+    if(t.status==='Gekauft')pPaid+=t.paid??mwOf(t)??0;
+    else if(t.status==='Verloren'&&a){if(a.status==='Gekauft')pPaid+=a.paid??mwOf(a)??0;else pPlan+=bid(a)??0}
     else pPlan+=bid(t)??0}
   const tot=pPaid+pPlan,cap=Math.max(set.top3,tot)||1,over=tot>set.top3;
   $('potTxt').textContent=`${fmt(tot)} / ${fmt(set.top3)} Mio`;$('potTxt').style.color=over?'var(--red)':'';
   $('potPaid').style.width=pPaid/cap*100+'%';$('potPlan').style.width=pPlan/cap*100+'%';$('potPlan').style.background=over?'var(--red)':'var(--blue)';
+  $('kbInfo').textContent=KB.ok?`Kickbase-Marktwerte: Stand ${when(KB.updated)}`:'Noch keine Kickbase-Daten. Werte kommen, sobald der Login eingerichtet ist.';
   const T=tops();
   $('tops').innerHTML=T.length?T.map(t=>{const a=altOf(t),live=t.status==='Verloren';
     return `<div class="grp">${row(t,'',t.rank)}${a?row(a,live?'on':'b','B',' sub2'):''}</div>`}).join(''):'<div class="grp"><p class="empty">Noch keine Top-Ziele</p></div>';
   const V=players.filter(p=>![1,2,3].includes(p.rank)&&!p.altFor).sort((a,b)=>(a.order||0)-(b.order||0));
-  $('vals').innerHTML=V.length?`<div class="grp">${V.map(p=>row(p,'b',esc(p.pos||'–').slice(0,2))).join('')}</div>`:'<div class="grp"><p class="empty">Noch keine Spieler</p></div>';
+  $('vals').innerHTML=V.length?`<div class="grp">${V.map(p=>row(p,'b ps',esc(p.pos||'–'))).join('')}</div>`:'<div class="grp"><p class="empty">Noch keine Spieler</p></div>';
   renderLU();
 }
 
+/* ---------- Spieler-Liste ---------- */
+$('posF').innerHTML=['Alle',...POS].map(p=>`<button type="button" data-p="${p}">${p}</button>`).join('');
+function renderPl(){
+  for(const b of $('sFlt').children)b.setAttribute('aria-pressed',b.dataset.v===ui.flt);
+  for(const b of $('posF').children)b.setAttribute('aria-pressed',b.dataset.p===ui.pos);
+  const mc=KB.players.filter(k=>mkt(k.id)).length;
+  $('mktBtn').textContent=mc?`Transfermarkt (${mc})`:'Transfermarkt';
+  if(!KB.ok){$('plList').innerHTML='<div class="grp"><p class="empty">Noch keine Kickbase-Daten. Sobald der Login bei GitHub eingerichtet ist und das Skript einmal gelaufen ist, erscheinen hier alle Bundesliga-Spieler.</p></div>';$('plCount').textContent='';$('plInfo').textContent='';return}
+  const q=norm(ui.q),inPlan=new Set(players.map(p=>String(p.kb||'')));
+  let L=KB.players.filter(k=>(ui.flt!=='mkt'||mkt(k.id))&&(ui.pos==='Alle'||POSN[k.pos]===ui.pos)&&(!q||norm(k.n).includes(q)||norm(team(k)).includes(q)));
+  const val=k=>k.mv>0&&k.ap>0?k.ap/(k.mv/1e6):0;
+  const S={ap:(a,b)=>(b.ap||0)-(a.ap||0)||b.mv-a.mv,val:(a,b)=>val(b)-val(a),mv:(a,b)=>b.mv-a.mv,tr:(a,b)=>(b.d||0)-(a.d||0)}[ui.sort];
+  L.sort(S);
+  $('plCount').textContent=`${L.length} Spieler`;
+  const shown=L.slice(0,ui.limit);
+  $('plList').innerHTML=shown.length?`<div class="grp">${shown.map(k=>{
+    const meta=[stHtml(k),mkHtml(k.id),esc(team(k)),k.ap?'Ø '+k.ap:'',k.tp!=null&&k.g?`${fmt(k.tp)} Pkt / ${k.g} Sp.`:''].filter(Boolean).join(' · ');
+    return `<button class="row" data-kb="${esc(k.id)}"><span class="rk b ps">${esc(POSN[k.pos]||'–')}</span><span><div class="nm">${esc(k.n||k.ln)}${inPlan.has(k.id)?'<span class="ip">Im Plan</span>':''}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
+    +(L.length>shown.length?`<button class="addr" id="more">${L.length-shown.length} weitere anzeigen</button>`:''):`<div class="grp"><p class="empty">${ui.flt==='mkt'?'Gerade keine passenden Spieler auf eurem Transfermarkt.':'Keine Spieler gefunden.'}</p></div>`;
+  $('plInfo').textContent=`Marktwerte: ${when(KB.updated)||'–'} · Transfermarkt: ${when(KB.mupd)||'–'}. Preis-Leistung = Punkteschnitt pro Mio Marktwert.`;
+}
+$('q').oninput=e=>{ui.q=e.target.value;ui.limit=60;renderPl()};
+$('sFlt').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.flt=b.dataset.v;ui.limit=60;renderPl()};
+$('posF').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.pos=b.dataset.p;ui.limit=60;renderPl()};
+$('sort').onchange=e=>{ui.sort=e.target.value;renderPl()};
+$('plList').addEventListener('click',e=>{if(e.target.id==='more'){ui.limit+=60;renderPl()}});
+$('reload').onclick=()=>{$('reload').textContent='Lädt …';loadKB().finally(()=>{$('reload').textContent='Neu laden'})};
+
+/* ---------- Aufstellung ---------- */
 const counts=f=>{const[a,m,s]=f.split('-').map(Number);return{TW:1,ABW:a,MF:m,ST:s}};
 function renderLU(){
   $('forms').innerHTML=FORMS.map(f=>`<button type="button" data-f="${f}" aria-pressed="${f===lu.formation}">${f}</button>`).join('');
   const c=counts(lu.formation);let total=0,open=0;
   $('pitch').innerHTML=['ST','MF','ABW','TW'].map(pos=>`<div class="pl">${Array.from({length:c[pos]},(_,i)=>{const p=byId(lu.slots[pos]?.[i]);
-    if(p)total+=cost(p);else open++;
-    return `<button type="button" class="sl${p?'':' op'}${p?.status==='Gekauft'?' own':''}" data-pos="${pos}" data-i="${i}"><span class="av">${p?esc(ini(p.name)):'+'}</span><span class="sn">${p?esc(last(p.name)):pos}</span>${p?`<span class="sp">${p.status==='Gekauft'||p.mw!=null?fmt(cost(p)):'MW fehlt'}</span>`:''}</button>`}).join('')}</div>`).join('');
+    if(p)total+=cost(p);else open++;const k=K(p),fl=k&&k.st?(UNAV.has(k.st)?' inj':' dbt'):'';
+    return `<button type="button" class="sl${p?'':' op'}${p?.status==='Gekauft'?' own':''}${fl}" data-pos="${pos}" data-i="${i}"><span class="av">${p?esc(ini(p.name)):'+'}</span><span class="sn">${p?esc(last(p.name)):pos}</span>${p?`<span class="sp">${p.status==='Gekauft'||mwOf(p)!=null?fmt(cost(p)):'MW fehlt'}</span>`:''}</button>`}).join('')}</div>`).join('');
   $('luCost').textContent=fmt(total);const r=set.budget-total;$('luRest').textContent=fmt(r);$('luRest').style.color=r<0?'var(--red)':'';
   $('luOpen').textContent=open;
 }
-function saveLU(){save()}
 $('forms').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=b.dataset.f,c=counts(f);
-  lu={formation:f,slots:Object.fromEntries(Object.keys(c).map(k=>[k,(lu.slots[k]||[]).slice(0,c[k])]))};renderLU();saveLU()};
+  lu={formation:f,slots:Object.fromEntries(Object.keys(c).map(k=>[k,(lu.slots[k]||[]).slice(0,c[k])]))};renderLU();save()};
 $('pitch').onclick=e=>{const b=e.target.closest('.sl');if(!b)return;pick={pos:b.dataset.pos,i:+b.dataset.i};
   const cur=lu.slots[pick.pos]?.[pick.i],used=Object.values(lu.slots).flat();
   const L=players.filter(p=>p.pos===pick.pos).sort((a,b)=>(b.status==='Gekauft')-(a.status==='Gekauft')||(a.rank||9)-(b.rank||9)||avgOf(b)-avgOf(a));
   $('pt').textContent=pick.pos;
-  $('plist').innerHTML=L.length?L.map(p=>`<button type="button" class="pk" data-id="${esc(p.id)}"><span><div class="nm">${esc(p.name)}</div><div class="mt"><span class="st ${esc(p.status)}">${esc(p.status)}</span>${p.rank?' · Top-Ziel '+p.rank:p.altFor?' · Plan B':''}${used.includes(p.id)&&p.id!==cur?' · aufgestellt':''}</div></span><span class="pz">${p.status==='Gekauft'||p.mw!=null?fmt(cost(p)):'–'}</span><span class="ck">${p.id===cur?'✓':''}</span></button>`).join(''):`<p class="empty">Noch kein ${esc(pick.pos)} im Plan</p>`;
+  $('plist').innerHTML=L.length?L.map(p=>{const k=K(p);return `<button type="button" class="pk" data-id="${esc(p.id)}"><span><div class="nm">${esc(p.name)}</div><div class="mt">${[`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`,stHtml(k),p.rank?'Top-Ziel '+p.rank:p.altFor?'Plan B':'',used.includes(p.id)&&p.id!==cur?'aufgestellt':''].filter(Boolean).join(' · ')}</div></span><span class="pz">${p.status==='Gekauft'||mwOf(p)!=null?fmt(cost(p)):'–'}</span><span class="ck">${p.id===cur?'✓':''}</span></button>`}).join(''):`<p class="empty">Noch kein ${esc(pick.pos)} im Plan</p>`;
   $('pdlg').showModal()};
 $('plist').onclick=e=>{const b=e.target.closest('.pk');if(!b||!pick)return;const id=b.dataset.id;
-  for(const k in lu.slots)lu.slots[k]=lu.slots[k].map(x=>x===id?null:x);
+  dropFromLineup(id);
   const a=lu.slots[pick.pos]||[];a[pick.i]=id;lu.slots[pick.pos]=Array.from({length:Math.max(a.length,pick.i+1)},(_,j)=>a[j]??null);
-  $('pdlg').close();renderLU();saveLU()};
-$('clearSlot').onclick=()=>{if(!pick)return;const a=lu.slots[pick.pos]||[];a[pick.i]=null;lu.slots[pick.pos]=a;$('pdlg').close();renderLU();saveLU()};
-$('newP').onclick=()=>{const pos=pick?.pos;$('pdlg').close();openP(null);form.pos=pos||'MF';syncSeg()};
+  $('pdlg').close();renderLU();save()};
+$('clearSlot').onclick=()=>{if(!pick)return;const a=lu.slots[pick.pos]||[];a[pick.i]=null;lu.slots[pick.pos]=a;$('pdlg').close();renderLU();save()};
+$('newP').onclick=()=>{const pos=pick?.pos;$('pdlg').close();if(KB.ok){ui.pos=pos||'Alle';ui.flt='all';location.hash='#spieler';renderPl()}else{openP(null);form.pos=pos||'MF';syncSeg()}};
 $('autoBtn').onclick=()=>{const c=counts(lu.formation),used=new Set(Object.values(lu.slots).flat().filter(Boolean));
   const rk=p=>p.status==='Gekauft'?0:p.rank&&p.status!=='Verloren'?p.rank:p.altFor&&byId(p.altFor)?.status==='Verloren'?4:p.altFor?99:5;
-  for(const pos in c){const pool=players.filter(p=>p.pos===pos&&!used.has(p.id)&&p.status!=='Verloren'&&rk(p)<99).sort((a,b)=>rk(a)-rk(b)||avgOf(b)-avgOf(a));
+  for(const pos in c){const pool=players.filter(p=>p.pos===pos&&!used.has(p.id)&&p.status!=='Verloren'&&rk(p)<99&&!UNAV.has(K(p)?.st)).sort((a,b)=>rk(a)-rk(b)||avgOf(b)-avgOf(a));
     const a=lu.slots[pos]||[];for(let i=0;i<c[pos];i++)if(!byId(a[i])&&pool.length){a[i]=pool.shift().id;used.add(a[i])}
     lu.slots[pos]=Array.from({length:c[pos]},(_,j)=>a[j]??null)}
-  renderLU();saveLU()};
+  renderLU();save()};
 
+/* ---------- Spieler bearbeiten ---------- */
 function seg(el,opts,key){$(el).innerHTML=opts.map(o=>`<button type="button" data-v="${o}">${o}</button>`).join('');
   $(el).onclick=e=>{const b=e.target.closest('button');if(!b)return;form[key]=b.dataset.v;syncSeg();calc()}}
 function syncSeg(){for(const[el,k]of[['sStatus','status'],['sPos','pos'],['sPrio','prio']])for(const b of $(el).children)b.setAttribute('aria-pressed',b.dataset.v===form[k])}
-function calc(){$('fBid').textContent=fmt(bid({mw:num($('fMw').value),prio:form.prio}))}
-seg('sStatus',STAT,'status');seg('sPos',POS,'pos');seg('sPrio',PRIO.map(x=>x),'prio');
+function calc(){const k=form.kb?KB.by.get(String(form.kb)):null;const mv=k&&k.mv?k.mv/1e6:num($('fMw').value);$('fBid').textContent=fmt(bid({mw:mv,prio:form.prio}))}
+seg('sStatus',STAT,'status');seg('sPos',POS,'pos');seg('sPrio',PRIO,'prio');
 for(const b of $('sPrio').children)b.textContent='Prio '+b.dataset.v;
 $('fMw').oninput=calc;
 
-function openP(p){
-  edit=p||null;form={status:p?.status||'Beobachten',pos:p?.pos||'MF',prio:p?.prio||'B'};
-  $('dt').textContent=p?p.name:'Neuer Spieler';
+function kbRows(k){
+  const m=mkt(k.id),s=k.st?(ST[k.st]||['Nicht fit'])[0]+(k.sx?' – '+k.sx:''):'Fit';
+  const r=[['Verein',team(k)||'–'],['Position',POSN[k.pos]||'–'],['Marktwert',fmt(k.mv/1e6)+' Mio'],['Trend seit gestern',k.d?(k.d>0?'+':'−')+(Math.abs(k.d)<1e6?Math.round(Math.abs(k.d)/1e3)+' Tsd':fmt(Math.abs(k.d)/1e6)+' Mio'):'±0'],
+    ['Punkteschnitt',k.ap?String(k.ap):'–'],['Punkte / Spiele',k.tp!=null?`${fmt(k.tp)} / ${k.g??'–'}`:'nur für Marktspieler'],['Status',s],['Transfermarkt',m?`noch ${leftTxt(m).replace('Markt · ','')} · ${fmt(m.prc/1e6)} Mio`+(m.kb?' · von Kickbase':' · von Manager'):'nicht gelistet']];
+  return r.map(([a,b])=>`<div class="f"><span>${a}</span><span class="v">${esc(b)}</span></div>`).join('');
+}
+function openP(p,k){
+  edit=p||null;k=k||K(p);
+  form={status:p?.status||'Beobachten',pos:p?.pos||(k?POSN[k.pos]:'')||'MF',prio:p?.prio||'B',kb:p?.kb||k?.id||null};
+  $('dt').textContent=p?p.name:k?(k.n||k.ln):'Neuer Spieler';
+  $('saveBtn').textContent=p?'Sichern':'Hinzufügen';
   const T=tops().filter(t=>t.id!==p?.id);
   $('fRank').innerHTML=['<option value="">Preis-Leistung</option>',...[1,2,3].map(r=>`<option value="r${r}">Top-Ziel ${r}</option>`),...T.map(t=>`<option value="a${esc(t.id)}">Plan B für ${esc(last(t.name))}</option>`)].join('');
   $('fRank').value=p?.rank?'r'+p.rank:p?.altFor?'a'+p.altFor:'';
-  $('fName').value=p?.name||'';$('fClub').value=p?.club||'';$('fMw').value=p?.mw??'';$('fPaid').value=p?.paid??'';
+  $('fName').value=p?.name||(k?(k.n||k.ln):'');$('fClub').value=p?.club||team(k)||'';$('fMw').value=p?.mw??'';$('fPaid').value=p?.paid??'';
   $('fPts').value=p?.pts??'';$('fGames').value=p?.games??'';$('fNote').value=p?.note||'';
+  const linked=!!k;$('kbWrap').hidden=!linked;$('clubRow').hidden=linked;
+  for(const r of document.querySelectorAll('.man'))r.hidden=linked;
+  $('sPos').hidden=linked;$('ppHd').textContent=linked?'Priorität':'Position und Priorität';
+  if(linked){$('kbBox').innerHTML=kbRows(k);$('kbStand').textContent=`Stand ${when(KB.updated)}. Wird automatisch aktualisiert.`}
   $('delBtn').hidden=!p;$('delBtn').textContent='Spieler löschen';$('delBtn').dataset.sure='';$('fErr').textContent='';syncSeg();calc();$('dlg').showModal();
 }
-document.addEventListener('click',e=>{const b=e.target.closest('.row');if(b)openP(byId(b.dataset.id));const x=e.target.closest('[data-close]');if(x)x.closest('dialog').close()});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.row');
+  if(b){if(b.dataset.kb){const k=KB.by.get(b.dataset.kb),p=players.find(x=>String(x.kb)===b.dataset.kb);openP(p||null,k)}else openP(byId(b.dataset.id))}
+  const x=e.target.closest('[data-close]');if(x)x.closest('dialog').close()});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close()});
-$('addBtn').onclick=()=>openP(null);
+$('addBtn').onclick=()=>{if(KB.ok){location.hash='#spieler';setTimeout(()=>$('q').focus(),50)}else openP(null)};
 
 $('f').onsubmit=e=>{e.preventDefault();
-  const r=$('fRank').value,id=edit?.id||('p'+Date.now().toString(36));
-  const d={id,name:$('fName').value.trim(),club:$('fClub').value.trim(),pos:form.pos,prio:form.prio,status:form.status,
-    mw:num($('fMw').value),paid:num($('fPaid').value),pts:num($('fPts').value),games:num($('fGames').value),note:$('fNote').value.trim(),
+  const r=$('fRank').value,id=edit?.id||('p'+Date.now().toString(36)),k=form.kb?KB.by.get(String(form.kb)):null;
+  const d={id,name:$('fName').value.trim(),club:k?team(k):$('fClub').value.trim(),pos:k?(POSN[k.pos]||form.pos):form.pos,prio:form.prio,status:form.status,kb:form.kb||null,
+    mw:k?null:num($('fMw').value),paid:num($('fPaid').value),pts:k?null:num($('fPts').value),games:k?null:num($('fGames').value),note:$('fNote').value.trim(),
     rank:r[0]==='r'?+r.slice(1):null,altFor:r[0]==='a'?r.slice(1):null,order:edit?.order??Date.now()};
   if(!d.name){$('fErr').textContent='Bitte einen Namen eingeben.';return}
   if(d.rank)for(const p of players)if(p.rank===d.rank&&p.id!==id)p.rank=null;
   const i=players.findIndex(p=>p.id===id);if(i<0)players.push(d);else players[i]=d;
-  if(edit&&edit.pos!==d.pos)for(const k in lu.slots)lu.slots[k]=lu.slots[k].map(x=>x===id?null:x);
+  if(edit&&edit.pos!==d.pos)dropFromLineup(id);
   if(!save()){$('fErr').textContent='Nicht gesichert: Speicher nicht verfügbar.';return}
-  $('dlg').close();render()};
+  $('dlg').close();render();renderPl()};
 $('delBtn').onclick=()=>{if(!edit)return;const b=$('delBtn');
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Zum Löschen nochmal tippen';return}
   players=players.filter(p=>p.id!==edit.id);for(const p of players)if(p.altFor===edit.id)p.altFor=null;
-  for(const k in lu.slots)lu.slots[k]=lu.slots[k].map(x=>x===edit.id?null:x);
-  save();$('dlg').close();render()};
+  dropFromLineup(edit.id);save();$('dlg').close();render();renderPl()};
 
+/* ---------- Budget & Backup ---------- */
 $('openSet').onclick=()=>{$('sErr').style.color='';$('sBud').value=set.budget;$('sTop').value=set.top3;$('sA').value=set.sA;$('sB').value=set.sB;$('sC').value=set.sC;$('sErr').textContent='';$('sdlg').showModal()};
 $('sf').onsubmit=e=>{e.preventDefault();
   const s={budget:num($('sBud').value)??DEF.budget,top3:num($('sTop').value)??DEF.top3,sA:num($('sA').value)??0,sB:num($('sB').value)??0,sC:num($('sC').value)??0};
@@ -367,15 +505,17 @@ $('bkSave').onclick=async()=>{const name='kickbase-backup-'+today()+'.json',blob
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 $('bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(dump());$('sErr').style.color='var(--green)';$('sErr').textContent='Backup kopiert.'}catch(e){$('sErr').style.color='';$('sErr').textContent='Kopieren nicht möglich.'}};
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.players))throw 0;load(d);save();render();$('sdlg').close()}
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.players))throw 0;load(d);linkPlan();save();render();renderPl();$('sdlg').close()}
   catch(err){$('sErr').style.color='';$('sErr').textContent='Diese Datei ist kein gültiges Backup.'}};
 
-function route(){const l=location.hash==='#aufstellung';$('vPlan').hidden=l;$('vLu').hidden=!l;
-  $('nPlan').toggleAttribute('aria-current',!l);$('nLu').toggleAttribute('aria-current',l);
-  (l?$('nLu'):$('nPlan')).setAttribute('aria-current','page');scrollTo(0,0)}
+/* ---------- Navigation & Start ---------- */
+function route(){const h=location.hash,v=h==='#aufstellung'?'vLu':h==='#spieler'?'vPl':'vPlan';
+  for(const[id,n]of[['vPlan','nPlan'],['vPl','nPl'],['vLu','nLu']]){$(id).hidden=id!==v;if(id===v)$(n).setAttribute('aria-current','page');else $(n).removeAttribute('aria-current')}
+  scrollTo(0,0)}
 addEventListener('hashchange',route);route();
-
-render();
+{let d=null;try{d=JSON.parse(localStorage.getItem(KBKEY))}catch(e){}if(d)setKB(d);linkPlan()}
+render();renderPl();loadKB();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-KB.loaded>5*60e3)loadKB()});
 try{navigator.storage?.persist?.()}catch(e){}
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
