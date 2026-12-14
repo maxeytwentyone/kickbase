@@ -28,10 +28,16 @@ import time
 import urllib.error
 import urllib.request
 
+import sources  # Spielplan, News, LigaInsider (ohne Kickbase-Konto)
+
 BASE = os.environ.get("KICKBASE_BASE", "https://api.kickbase.com").rstrip("/")
 OUT = pathlib.Path(os.environ.get("KICKBASE_OUT", "data/players.json"))
+FORM_FILE = pathlib.Path(os.environ.get("KICKBASE_FORM_FILE", str(OUT.parent / "form.json")))
+FIXTURES = OUT.parent / "fixtures.json"
+NEWS = OUT.parent / "news.json"
 HISTORY = pathlib.Path(os.environ.get("KICKBASE_HISTORY", str(OUT.parent / "history.json")))
 MODE = (os.environ.get("MODE") or "both").strip().lower()
+FORM = os.environ.get("KICKBASE_FORM", "1") != "0"  # nach jedem Spieltag 18 Vereinsseiten mit Spieltagspunkten
 DETAILS_PER_RUN = int(os.environ.get("KICKBASE_DETAILS", "25"))  # höchstens so viele Spielerprofile pro Lauf (Einsätze, Punkte)
 DELAY = float(os.environ.get("KICKBASE_DELAY", "1.0"))  # Pause zwischen Abfragen, um Kickbase zu schonen
 HEADERS = {
@@ -167,6 +173,7 @@ def fetch_values(kb: Kickbase, comp: str, prev: dict[str, dict], known_teams: di
                 "w": old.get("w"),
                 "wd": old.get("wd"),
                 "apd": old.get("apd"),
+                "ls": old.get("ls"), "lr": old.get("lr"), "lu": old.get("lu"), "f": old.get("f"),
             }
     print(f"Marktwerte: {len(teams)} Vereine, {len(players)} Spieler")
     return sorted(players.values(), key=lambda p: -p["mv"]), teams
@@ -312,6 +319,82 @@ def fetch_market(kb: Kickbase, league_id: str, comp: str, players: list[dict]) -
     return market
 
 
+def run_external(kb: Kickbase, comp: str, teams: dict[str, str], players: list[dict]) -> dict:
+    """Spielplan (OpenLigaDB), Form (Kickbase, nur nach einem neuen Spieltag), LigaInsider und kicker-News.
+    Fällt eine Quelle aus, bleiben deren alte Daten stehen."""
+    out: dict = {}
+    fx = None
+    try:
+        fx = sources.fetch_openligadb(teams)
+        FIXTURES.write_text(json.dumps(fx, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    except Exception as e:
+        print(f"OpenLigaDB fehlgeschlagen ({type(e).__name__}), alter Spielplan bleibt")
+    try:
+        out["fmd"] = fetch_form(kb, comp, teams, (fx or {}).get("last_md"), players)["md"]
+    except ApiError as e:
+        print(f"Form fehlgeschlagen: {e}")
+    try:
+        status, li_news = sources.fetch_ligainsider(teams, players)
+    except Exception as e:
+        print(f"LigaInsider fehlgeschlagen ({type(e).__name__})")
+        status, li_news = None, []
+    if status is not None:
+        for p in players:
+            s = status.get(p["id"]) or {}
+            p["ls"], p["lr"], p["lu"] = s.get("ls"), s.get("lr") or "", s.get("lu")
+    items = list(li_news)
+    try:
+        items += sources.fetch_kicker()
+    except Exception as e:
+        print(f"kicker-RSS fehlgeschlagen ({type(e).__name__})")
+    sources.match_news(items, players, teams)
+    old = []
+    if NEWS.exists():
+        try:
+            old = json.loads(NEWS.read_text("utf-8")).get("items") or []
+        except ValueError:
+            old = []
+    merged = sources.merge_news(old, items)
+    NEWS.write_text(json.dumps({"items": merged}, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    print(f"News: {len(merged)} gespeichert, {sum(1 for i in items if i.get('p'))} neue mit Spielerbezug")
+    return out
+
+
+def fetch_form(kb: Kickbase, comp: str, teams: dict[str, str], last_md: int | None, players: list[dict]) -> dict:
+    """Spieltagspunkte für die Form: nur wenn seit dem letzten Lauf ein Spieltag abgeschlossen wurde,
+    dann einmal 18 Vereinsseiten (teamcenter) für genau diesen Spieltag. Speichert die letzten 6 Spieltage."""
+    form = {"md": [], "p": {}}
+    if FORM_FILE.exists():
+        try:
+            form = json.loads(FORM_FILE.read_text("utf-8"))
+        except ValueError:
+            pass
+    mds, pts = list(form.get("md") or []), dict(form.get("p") or {})
+    if FORM and last_md and last_md not in mds:
+        got: dict[str, int] = {}
+        for tid in teams:
+            res = kb.get(f"/v4/competitions/{comp}/teams/{tid}/teamcenter?dayNumber={last_md}")
+            for it in res.get("it") or []:
+                pid = str(it.get("i") or "")
+                if pid and it.get("p") is not None:
+                    got[pid] = int(it["p"])
+        mds.append(last_md)
+        for pid in set(pts) | set(got):
+            pts[pid] = (list(pts.get(pid) or []) + [None] * len(mds))[:len(mds) - 1] + [got.get(pid)]
+        print(f"Form: Spieltag {last_md} geladen, {len(got)} Spieler mit Punkten")
+    else:
+        print("Form: kein neuer Spieltag")
+    if len(mds) > 6:
+        cut = len(mds) - 6
+        mds, pts = mds[cut:], {k: v[cut:] for k, v in pts.items()}
+    pts = {k: v for k, v in pts.items() if any(x is not None for x in v)}
+    FORM_FILE.write_text(json.dumps({"md": mds, "p": pts}, separators=(",", ":")), "utf-8")
+    for p in players:
+        row = pts.get(p["id"])
+        p["f"] = row[-5:] if row else None
+    return {"md": mds[-5:]}
+
+
 def main() -> None:
     email = os.environ.get("KICKBASE_EMAIL", "").strip()
     password = os.environ.get("KICKBASE_PASSWORD", "")
@@ -351,6 +434,10 @@ def main() -> None:
     except ApiError as e:
         sys.exit(f"Abbruch: {e}")
 
+    extra = {"fmd": prev.get("fmd") or []}
+    if mode == "both":
+        extra.update(run_external(kb, comp, teams, players))
+
     data = {
         "v": 1,
         "updated": updated,
@@ -358,6 +445,7 @@ def main() -> None:
         "teams": teams,
         "players": sorted(players, key=lambda p: -p.get("mv", 0)),
         "market": market,
+        "fmd": extra.get("fmd") or [],
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8")

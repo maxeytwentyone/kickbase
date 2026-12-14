@@ -70,7 +70,9 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
 .ip{font-size:13px;font-weight:600;color:var(--blue);margin-left:4px}
 .mt{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
 .st{font-weight:500}.st.Geboten{color:var(--blue)}.st.Gekauft{color:var(--green)}.st.Verloren{color:var(--red)}
-.s-bad{color:var(--red);font-weight:500}.s-warn{color:var(--orange);font-weight:500}
+.s-bad{color:var(--red);font-weight:500}.s-warn{color:var(--orange);font-weight:500}.s-ok{color:var(--green);font-weight:500}
+.rk.mb{font-size:14px}.rk.hi{background:var(--green);color:#fff}.rk.mid{background:var(--orange);color:#fff}
+a.pk{color:inherit;text-decoration:none}
 .mk{color:var(--blue);font-weight:600}
 .tr.up{color:var(--green)}.tr.dn{color:var(--red)}
 .pz{text-align:right;font-weight:600}
@@ -110,8 +112,10 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
   <div class="tools">
     <div class="seg" id="sFlt"><button type="button" data-v="all">Alle</button><button type="button" data-v="mkt" id="mktBtn">Transfermarkt</button></div>
     <div class="fm" id="posF"></div>
+    <div class="fm" id="priceF"></div>
+    <div class="seg" id="hzSeg"><button type="button" data-v="1">Nächstes Spiel</button><button type="button" data-v="3">3 Spiele</button><button type="button" data-v="5">5 Spiele</button></div>
   </div>
-  <div class="srt"><span id="plCount"></span><label>Sortieren: <select id="sort"><option value="ap">Punkteschnitt</option><option value="val">Preis-Leistung</option><option value="mv">Marktwert</option><option value="tr">Trend</option></select></label></div>
+  <div class="srt"><span id="plCount"></span><label>Sortieren: <select id="sort"><option value="mb">Moneyball-Score</option><option value="exp">Erwartete Punkte</option><option value="ppm">Punkte pro Mio</option><option value="prog">Programm</option><option value="form">Form</option><option value="mv">Marktwert</option><option value="tr">Trend</option></select></label></div>
   <div id="plList"></div>
   <p class="ft" id="plInfo"></p>
 </section>
@@ -217,6 +221,7 @@ label.pk{cursor:pointer}
       <div class="hd">Aus Kickbase</div>
       <div class="grp" id="kbBox"></div>
       <p class="ft" id="kbStand"></p>
+      <div id="kbNewsWrap"><div class="hd">News</div><div class="grp" id="kbNews"></div></div>
     </div>
     <div class="hd">Werte in Mio</div>
     <div class="grp">
@@ -294,12 +299,12 @@ const fmt=n=>n==null||isNaN(n)?'–':Number(n).toLocaleString('de-DE',{maximumFr
 const num=v=>{v=String(v??'').trim().replace(',','.');if(v==='')return null;const n=parseFloat(v);return isNaN(n)?null:n};
 const STAT=['Beobachten','Geboten','Gekauft','Verloren'],POS=['TW','ABW','MF','ST'],PRIO=['A','B','C'];
 const POSN={1:'TW',2:'ABW',3:'MF',4:'ST'};
-const ST={1:['Verletzt','bad'],2:['Angeschlagen','warn'],4:['Aufbautraining','warn'],8:['Rotsperre','bad'],16:['Gelb-Rot-Sperre','bad'],32:['Gelbsperre','bad'],128:['Nicht mehr in der Liga','bad'],256:['Abwesend','bad']};
-const UNAV=new Set([1,4,8,16,32,128,256]);
+const ST={1:['Verletzt','bad'],2:['Angeschlagen','warn'],4:['Aufbautraining','warn'],8:['Gesperrt (Rot)','warn'],16:['Gesperrt (Gelb-Rot)','warn'],32:['Gesperrt (Gelb)','warn'],128:['Nicht mehr in der Liga','bad'],256:['Abwesend','bad']};
+const UNAV=new Set([1,128,256]);
 const DEF={budget:200,top3:125,sA:20,sB:10,sC:3};
 const FORMS=['4-4-2','4-2-4','3-4-3','4-3-3','5-3-2','3-5-2','5-4-1','4-5-1','3-6-1','5-2-3'];
 const CHEV='<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>';
-const KEY='kickbase-plan-v1',KBKEY='kickbase-data-v1';
+const KEY='kickbase-plan-v1',KBKEY='kickbase-data-v1',FXKEY='kickbase-fixtures-v1',NWKEY='kickbase-news-v1';
 const SEED={set:{budget:200,top3:125,sA:20,sB:10,sC:3},
  lu:{formation:'4-4-2',slots:{TW:[null],ABW:[null,null,null,null],MF:['kimmich','veerman',null,null],ST:['schick',null]}},
  players:[
@@ -311,8 +316,8 @@ const SEED={set:{budget:200,top3:125,sA:20,sB:10,sC:3},
   {id:'garcia',name:'Aleix García',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1918,games:12,note:'',rank:null,altFor:'schick',order:6}]};
 let players=[],set={...DEF},edit=null,form={},pick=null;
 let lu={formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[]}};
-const KB={ok:false,players:[],by:new Map(),market:new Map(),teams:{},updated:null,mupd:null,loaded:0};
-const ui={q:'',flt:'all',pos:'Alle',sort:'ap',limit:60};
+const KB={ok:false,players:[],by:new Map(),market:new Map(),teams:{},updated:null,mupd:null,fmd:[],loaded:0};
+const ui={q:'',flt:'all',pos:'Alle',price:0,sort:'mb',hz:3,limit:60};
 
 function load(d){players=Array.isArray(d.players)?d.players.filter(p=>p&&p.id&&p.name):[];set={...DEF,...(d.set||{})};
   const l=d.lu||{};lu={formation:FORMS.includes(l.formation)?l.formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[],...(l.slots||{})}}}
@@ -342,7 +347,7 @@ function setKB(d){
   KB.players=(Array.isArray(d.players)?d.players:[]).filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
   KB.by=new Map(KB.players.map(p=>[p.id,p]));
   KB.market=new Map((Array.isArray(d.market)?d.market:[]).filter(m=>m&&m.id!=null).map(m=>[String(m.id),m]));
-  KB.teams=d.teams&&typeof d.teams==='object'?d.teams:{};KB.updated=d.updated||null;KB.mupd=d.market_updated||null;KB.ok=KB.players.length>0;
+  KB.teams=d.teams&&typeof d.teams==='object'?d.teams:{};KB.updated=d.updated||null;KB.mupd=d.market_updated||null;KB.fmd=Array.isArray(d.fmd)?d.fmd:[];KB.ok=KB.players.length>0;
 }
 function findKB(p){
   const n=norm(p.name);let c=KB.players.filter(k=>norm(k.n)===n);if(c.length===1)return c[0];
@@ -361,13 +366,55 @@ function linkPlan(){
   }
   if(ch)save();
 }
-async function loadKB(){
-  KB.loaded=Date.now();let d=null;
-  try{const r=await fetch('data/players.json',{cache:'no-store'});if(r.ok){d=await r.json();try{localStorage.setItem(KBKEY,JSON.stringify(d))}catch(e){}}}catch(e){}
-  if(!d){try{d=JSON.parse(localStorage.getItem(KBKEY))}catch(e){}}
-  if(d)setKB(d);
-  linkPlan();render();renderPl();
+async function getJSON(url,key){
+  let d=null;
+  try{const r=await fetch(url,{cache:'no-store'});if(r.ok){d=await r.json();try{localStorage.setItem(key,JSON.stringify(d))}catch(e){}}}catch(e){}
+  if(!d){try{d=JSON.parse(localStorage.getItem(key))}catch(e){}}
+  return d;
 }
+async function loadKB(){
+  KB.loaded=Date.now();
+  const [d,fx,nw]=await Promise.all([getJSON('data/players.json',KBKEY),getJSON('data/fixtures.json',FXKEY),getJSON('data/news.json',NWKEY)]);
+  if(d)setKB(d);if(fx)setFX(fx);if(nw)NEWS=Array.isArray(nw.items)?nw.items:[];
+  calcMB();linkPlan();render();renderPl();
+}
+
+
+/* ---------- Scouting: Programm, Form, Startelf, Moneyball ---------- */
+const PLAN_FROM='2026-12-21'; // Reset/Winterpause: Programm zählt ab hier
+const FX={ok:false,next:{},teams:{},avg:1.4};
+let NEWS=[],MB=new Map();
+function setFX(d){FX.next=d&&d.next||{};FX.teams=d&&d.teams||{};FX.avg=d&&d.avg_ppg||1.4;FX.ok=!!(d&&d.next)}
+const ld=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const planStart=()=>{const t=ld();return t>PLAN_FROM?t:PLAN_FROM};
+function upcoming(tid){const s=planStart();return (FX.next[tid]||[]).filter(f=>(f.dt||'').slice(0,10)>=s).slice(0,ui.hz)}
+function nextBeforePlan(tid){const f=(FX.next[tid]||[])[0];return !!f&&(f.dt||'').slice(0,10)<planStart()}
+function mFac(f){const o=FX.teams[f.o];if(!o)return 1;const d=(FX.avg-o.ppg)/(FX.avg||1);return Math.max(.75,Math.min(1.25,1+.3*d+(f.h?.04:-.04)))}
+function progF(k){const u=upcoming(k.t);return u.length?u.reduce((s,f)=>s+mFac(f),0)/u.length:1}
+function formAvg(k){const v=(k.f||[]).filter(x=>x!=null);return v.length>=2?v.reduce((s,x)=>s+x,0)/v.length:null}
+const isSusp=t=>/sperre|gesperrt|rot|gelb/i.test(t||'');
+function rateOf(k){if(!k||k.g==null)return null;const sh=((k.ap||0)*k.g+60*3)/(k.g+3),fa=formAvg(k);return fa==null?sh:.7*sh+.3*fa}
+function availOf(k){
+  const base=k.g!=null?Math.min(1,k.g/mdCount()):.5;
+  if(k.ls===1)return UNAV.has(k.st)?.5:k.st===2?.85:.95;
+  if(k.ls===0)return .3+.3*base;
+  if(k.ls===-1)return isSusp(k.lr)?(nextBeforePlan(k.t)?base:base*.67):base*.4;
+  if(UNAV.has(k.st))return 0;
+  if(k.st===8||k.st===16||k.st===32)return nextBeforePlan(k.t)?base:base*.67;
+  return base*({0:1,2:.8,4:.6}[k.st]??.8);
+}
+function expPts(k){const r=rateOf(k);return r==null?null:r*availOf(k)*progF(k)} // erwartete Punkte pro Spiel ab dem Reset
+function expN(k){const e=expPts(k);return e==null?null:e*(upcoming(k.t).length||ui.hz)}
+function ppm(k){const e=expN(k);return e==null||!(k.mv>0)?null:e/(k.mv/1e6)}
+function calcMB(){MB=new Map();const L=KB.players.filter(k=>expPts(k)!=null&&k.mv>0);if(!L.length)return;
+  const rank=f=>{const s=[...L].sort((a,b)=>f(a)-f(b)),m=new Map();s.forEach((k,i)=>m.set(k.id,s.length>1?i/(s.length-1):1));return m};
+  const r1=rank(k=>expN(k)/(k.mv/1e6+2)),r2=rank(expPts);
+  for(const k of L)MB.set(k.id,Math.round(100*(.6*r1.get(k.id)+.4*r2.get(k.id))))}
+const progTxt=k=>upcoming(k.t).map(f=>`${KB.teams[f.o]||'?'} (${f.h?'H':'A'})`).join(' · ');
+const progLvl=k=>{if(!upcoming(k.t).length)return null;const p=progF(k);return p>=1.05?['leicht','s-ok']:p<=.95?['schwer','s-bad']:['mittel','']};
+const liHtml=k=>!k?'':k.ls===1?'<span class="s-ok">Startelf</span>':k.ls===0?'Bank':k.ls===-1?`<span class="${isSusp(k.lr)?'s-warn':'s-bad'}">fehlt${k.lr?': '+esc(k.lr):''}</span>`:'';
+const ringOf=k=>{if(!k)return'';if(UNAV.has(k.st)||(k.ls===-1&&!isSusp(k.lr)))return' inj';if((k.st&&!(k.st===8||k.st===16||k.st===32))||((k.ls===-1||[8,16,32].includes(k.st))&&!nextBeforePlan(k.t)))return' dbt';return''};
+const mbCls=v=>v==null?'b':v>=75?'hi':v>=50?'mid':'b';
 
 /* ---------- Plan ---------- */
 const bid=p=>{const mv=mwOf(p);return mv==null?null:mv*(1+(set['s'+(p.prio||'B')]??0)/100)};
@@ -378,7 +425,7 @@ const cost=p=>p.status==='Gekauft'?(p.paid??mwOf(p)??0):(bid(p)??mwOf(p)??0);
 
 function row(p,cls,lab,extra){
   const b=bid(p),avg=avgOf(p),k=K(p),bought=p.status==='Gekauft';
-  const meta=[p.status!=='Beobachten'?`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`:'',stHtml(k),k?mkHtml(k.id):'',esc(p.pos||''),avg?'Ø '+fmt(Math.round(avg)):'',k?trHtml(k.d):'',esc(clubOf(p))].filter(Boolean).join(' · ');
+  const meta=[p.status!=='Beobachten'?`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`:'',stHtml(k),liHtml(k),k?mkHtml(k.id):'',esc(p.pos||''),avg?'Ø '+fmt(Math.round(avg)):'',k?trHtml(k.d):'',esc(clubOf(p))].filter(Boolean).join(' · ');
   const pz=bought?`<span class="pz">${fmt(p.paid??mwOf(p))}<small>bezahlt</small></span>`:b!=null?`<span class="pz">${fmt(b)}<small>max · MW ${fmt(mwOf(p))}</small></span>`:'<span class="pz no">MW fehlt</span>';
   return `<button class="row${extra||''}" data-id="${esc(p.id)}"><span class="rk ${cls}">${lab}</span><span><div class="nm">${esc(p.name)}</div><div class="mt">${meta}</div></span>${pz}${CHEV}</button>`;
 }
@@ -404,28 +451,34 @@ function render(){
 
 /* ---------- Spieler-Liste ---------- */
 $('posF').innerHTML=['Alle',...POS].map(p=>`<button type="button" data-p="${p}">${p}</button>`).join('');
+$('priceF').innerHTML=[[0,'Alle Preise'],[2,'bis 2 Mio'],[5,'bis 5 Mio'],[10,'bis 10 Mio'],[20,'bis 20 Mio']].map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');
 function renderPl(){
   for(const b of $('sFlt').children)b.setAttribute('aria-pressed',b.dataset.v===ui.flt);
   for(const b of $('posF').children)b.setAttribute('aria-pressed',b.dataset.p===ui.pos);
+  for(const b of $('priceF').children)b.setAttribute('aria-pressed',+b.dataset.v===ui.price);
+  for(const b of $('hzSeg').children)b.setAttribute('aria-pressed',+b.dataset.v===ui.hz);
   const mc=KB.players.filter(k=>mkt(k.id)).length;
   $('mktBtn').textContent=mc?`Transfermarkt (${mc})`:'Transfermarkt';
   if(!KB.ok){$('plList').innerHTML='<div class="grp"><p class="empty">Noch keine Kickbase-Daten. Sobald der Login bei GitHub eingerichtet ist und das Skript einmal gelaufen ist, erscheinen hier alle Bundesliga-Spieler.</p></div>';$('plCount').textContent='';$('plInfo').textContent='';return}
   const q=norm(ui.q),inPlan=new Set(players.map(p=>String(p.kb||'')));
-  let L=KB.players.filter(k=>(ui.flt!=='mkt'||mkt(k.id))&&(ui.pos==='Alle'||POSN[k.pos]===ui.pos)&&(!q||norm(k.n).includes(q)||norm(team(k)).includes(q)));
-  const val=k=>{if(!(k.mv>0))return 0;const e=expPts(k);return (e??(k.ap||0)*.5)/(k.mv/1e6)};
-  const S={ap:(a,b)=>(b.ap||0)-(a.ap||0)||b.mv-a.mv,val:(a,b)=>val(b)-val(a),mv:(a,b)=>b.mv-a.mv,tr:(a,b)=>(b.d||0)-(a.d||0)}[ui.sort];
+  let L=KB.players.filter(k=>(ui.flt!=='mkt'||mkt(k.id))&&(ui.pos==='Alle'||POSN[k.pos]===ui.pos)&&(!ui.price||k.mv<=ui.price*1e6)&&(!q||norm(k.n).includes(q)||norm(team(k)).includes(q)));
+  const nz=v=>v??-1e9;
+  const S={mb:(a,b)=>nz(MB.get(b.id))-nz(MB.get(a.id))||(b.ap||0)-(a.ap||0),exp:(a,b)=>nz(expN(b))-nz(expN(a)),ppm:(a,b)=>nz(ppm(b))-nz(ppm(a)),prog:(a,b)=>progF(b)-progF(a)||nz(MB.get(b.id))-nz(MB.get(a.id)),form:(a,b)=>nz(formAvg(b))-nz(formAvg(a)),mv:(a,b)=>b.mv-a.mv,tr:(a,b)=>(b.d||0)-(a.d||0)}[ui.sort]||((a,b)=>b.mv-a.mv);
   L.sort(S);
   $('plCount').textContent=`${L.length} Spieler`;
   const shown=L.slice(0,ui.limit);
   $('plList').innerHTML=shown.length?`<div class="grp">${shown.map(k=>{
-    const meta=[stHtml(k),mkHtml(k.id),esc(team(k)),k.ap?'Ø '+k.ap:'',k.g!=null?`${k.g} Sp.`:''].filter(Boolean).join(' · ');
-    return `<button class="row" data-kb="${esc(k.id)}"><span class="rk b ps">${esc(POSN[k.pos]||'–')}</span><span><div class="nm">${esc(k.n||k.ln)}${inPlan.has(k.id)?'<span class="ip">Im Plan</span>':''}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
+    const pl=progLvl(k),fa=formAvg(k);
+    const meta=[stHtml(k),liHtml(k),mkHtml(k.id),esc(POSN[k.pos]||''),esc(team(k)),k.ap?'Ø '+k.ap:'',ui.sort==='form'&&fa!=null?'Form '+Math.round(fa):'',pl?`<span class="${pl[1]}">Programm ${pl[0]}</span>`:''].filter(Boolean).join(' · ');
+    return `<button class="row" data-kb="${esc(k.id)}"><span class="rk mb ${mbCls(MB.get(k.id))}">${MB.has(k.id)?MB.get(k.id):'–'}</span><span><div class="nm">${esc(k.n||k.ln)}${inPlan.has(k.id)?'<span class="ip">Im Plan</span>':''}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
     +(L.length>shown.length?`<button class="addr" id="more">${L.length-shown.length} weitere anzeigen</button>`:''):`<div class="grp"><p class="empty">${ui.flt==='mkt'?'Gerade keine passenden Spieler auf eurem Transfermarkt.':'Keine Spieler gefunden.'}</p></div>`;
-  $('plInfo').textContent=`Marktwerte: ${when(KB.updated)||'–'} · Transfermarkt: ${when(KB.mupd)||'–'}. Preis-Leistung = Punkteschnitt pro Mio Marktwert.`;
+  $('plInfo').textContent=`Stand: ${when(KB.updated)||'–'}. Kreis = Moneyball-Score (0–100): 60 % erwartete Punkte im Verhältnis zum Marktwert, 40 % erwartete Punkte absolut. Erwartete Punkte = Saisonschnitt (70 %) und Form (30 %) × Startelf-Chance (LigaInsider, Einsätze) × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem ${PLAN_FROM.split('-').reverse().join('.')}. Spieler ohne erfasste Einsätze haben noch keinen Score.`;
 }
 $('q').oninput=e=>{ui.q=e.target.value;ui.limit=60;renderPl()};
 $('sFlt').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.flt=b.dataset.v;ui.limit=60;renderPl()};
 $('posF').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.pos=b.dataset.p;ui.limit=60;renderPl()};
+$('priceF').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.price=+b.dataset.v;ui.limit=60;renderPl()};
+$('hzSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.hz=+b.dataset.v;calcMB();render();renderPl()};
 $('sort').onchange=e=>{ui.sort=e.target.value;renderPl()};
 $('plList').addEventListener('click',e=>{if(e.target.id==='more'){ui.limit+=60;renderPl()}});
 $('reload').onclick=()=>{$('reload').textContent='Lädt …';loadKB().finally(()=>{$('reload').textContent='Neu laden'})};
@@ -437,7 +490,7 @@ function renderLU(){
   const fa=$('forms').querySelector('[aria-pressed=true]');if(fa)$('forms').scrollLeft=Math.max(0,fa.offsetLeft-$('forms').offsetLeft-16);
   const c=counts(lu.formation);let total=0,open=0;
   $('pitch').innerHTML=['ST','MF','ABW','TW'].map(pos=>`<div class="pl">${Array.from({length:c[pos]},(_,i)=>{const p=byId(lu.slots[pos]?.[i]);
-    if(p)total+=cost(p);else open++;const k=K(p),fl=k&&k.st?(UNAV.has(k.st)?' inj':' dbt'):'';
+    if(p)total+=cost(p);else open++;const k=K(p),fl=ringOf(k);
     return `<button type="button" class="sl${p?'':' op'}${p?.status==='Gekauft'?' own':''}${fl}" data-pos="${pos}" data-i="${i}"><span class="av">${p?esc(ini(p.name)):'+'}</span><span class="sn">${p?esc(last(p.name)):pos}</span>${p?`<span class="sp">${p.status==='Gekauft'||mwOf(p)!=null?fmt(cost(p)):'MW fehlt'}</span>`:''}</button>`}).join('')}</div>`).join('');
   $('luCost').textContent=fmt(total);const r=set.budget-total;$('luRest').textContent=fmt(r);$('luRest').style.color=r<0?'var(--red)':'';
   $('luOpen').textContent=open;
@@ -464,9 +517,7 @@ $('autoBtn').onclick=()=>{const c=counts(lu.formation),used=new Set(Object.value
   renderLU();save()};
 
 /* ---------- Team auffüllen ---------- */
-const STF={0:1,2:.8,4:.6,8:.9,16:.9,32:.9};
 const mdCount=()=>{let m=0;for(const k of KB.players)if(k.g>m)m=k.g;return m||14};
-function expPts(k){if(!k||k.g==null||!(k.st in STF))return null;const g=k.g,share=Math.min(1,g/mdCount()),avg=((k.ap||0)*g+60*3)/(g+3);return avg*share*STF[k.st]}
 function trendDay(k){if(!k)return 0;if(k.w!=null&&k.wd>=3)return k.w/k.wd;return k.d||0}
 function gainMio(k){if(!k||!k.mv)return 0;const g=trendDay(k)*7,cap=.25*k.mv;return Math.max(-cap,Math.min(cap,g))/1e6}
 const opt={auto:true,mkt:false,excl:new Set(),res:null};
@@ -531,7 +582,7 @@ function renderOpt(){
   $('optCur').textContent='Aktuelle ('+lu.formation+')';
   const r=opt.res;if(!r){$('optSum').innerHTML='<p class="busy">Berechne …</p>';$('optList').innerHTML='';return}
   $('optReset').hidden=!opt.excl.size;$('optReset').textContent=`Ausgeschlossene zurückholen (${opt.excl.size})`;
-  $('optNote').textContent=`Berücksichtigt nur Spieler mit bekannten Einsätzen (${r.known} von ${r.withAp}). Die Liste wächst jede Nacht. Erwartete Punkte = Punkteschnitt × Einsatzquote, Spieler vom Transfermarkt leicht bevorzugt. Gebot = Marktwert + ${fmt(set.sB??10)} % (Prio B). Tendenz = Marktwertänderung der letzten Tage, keine Garantie.`;
+  $('optNote').textContent=`Berücksichtigt nur Spieler mit bekannten Einsätzen (${r.known} von ${r.withAp}). Die Liste wächst jede Nacht. Erwartete Punkte = Saisonschnitt und Form × Startelf-Chance × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem Reset. Spieler vom Transfermarkt leicht bevorzugt. Gebot = Marktwert + ${fmt(set.sB??10)} % (Prio B). Tendenz = Marktwertänderung der letzten Tage, keine Garantie.`;
   if(r.err&&!r.best){$('optSum').innerHTML=`<p class="empty">${esc(r.err)}</p>`;$('optList').innerHTML='';$('optApply').disabled=true;return}
   $('optApply').disabled=false;
   const b=r.best,chosen=POS.flatMap(p=>b.pick[p]||[]),spend=chosen.reduce((s,i)=>s+i.c,0);
@@ -569,10 +620,29 @@ for(const b of $('sPrio').children)b.textContent='Prio '+b.dataset.v;
 $('fMw').oninput=calc;
 
 function kbRows(k){
-  const m=mkt(k.id),s=k.st?(ST[k.st]||['Nicht fit'])[0]+(k.sx?' – '+k.sx:''):'Fit';
-  const r=[['Verein',team(k)||'–'],['Position',POSN[k.pos]||'–'],['Marktwert',fmt(k.mv/1e6)+' Mio'],['Trend seit gestern',k.d?(k.d>0?'+':'−')+(Math.abs(k.d)<1e6?Math.round(Math.abs(k.d)/1e3)+' Tsd':fmt(Math.abs(k.d)/1e6)+' Mio'):'±0'],
-    ['Punkteschnitt',k.ap?String(k.ap):'–'],['Punkte / Spiele',k.tp!=null||k.g!=null?`${k.tp!=null?fmt(k.tp):'–'} / ${k.g??'–'}`:'wird nachgeladen'],['Erwartet pro Spieltag',expPts(k)!=null?fmt(Math.round(expPts(k)))+' Pkt':'–'],['Tendenz Marktwert',(()=>{const g=gainMio(k);return g?(g>0?'+':'−')+fmt(Math.abs(g))+' Mio pro Woche':'±0'})()],['Status',s],['Transfermarkt',m?`noch ${leftTxt(m).replace('Markt · ','')} · ${fmt(m.prc/1e6)} Mio`+(m.kb?' · von Kickbase':' · von Manager'):'nicht gelistet']];
-  return r.map(([a,b])=>`<div class="f"><span>${a}</span><span class="v">${esc(b)}</span></div>`).join('');
+  const m=mkt(k.id),s=k.st?(ST[k.st]||['Nicht fit'])[0]+(k.sx?' – '+k.sx:''):'Fit',e=expPts(k),n=upcoming(k.t).length||ui.hz,pl=progLvl(k),fa=formAvg(k);
+  const li=k.ls===1?'Startelf':k.ls===0?'Bank / nicht in der Startelf':k.ls===-1?'fehlt'+(k.lr?' – '+k.lr:''):'keine Angabe';
+  const form=(k.f||[]).length?(k.f.map(x=>x==null?'–':String(x)).join(' · ')+(fa!=null?`  (Ø ${Math.round(fa)})`:'')):'noch keine Daten';
+  const r=[['Moneyball-Score',MB.has(k.id)?MB.get(k.id)+' von 100':'noch nicht berechenbar'],
+    ['Erwartet nächste '+(n===1?'Partie':n+' Partien'),e!=null?`${fmt(Math.round(e*n))} Pkt (${fmt(Math.round(e))} pro Spiel)`:'–'],
+    ['Punkte pro Mio',ppm(k)!=null?fmt(Math.round(ppm(k))):'–'],
+    ['Startelf-Prognose',li],
+    ['Einsätze',k.g!=null?`${k.g} von ${mdCount()} Spieltagen`:'wird nachgeladen'],
+    ['Form'+(KB.fmd.length?` (Sp. ${KB.fmd.slice(-(k.f||[]).length).join(', ')})`:''),form],
+    ['Programm'+(pl?' – '+pl[0]:''),progTxt(k)||'–'],
+    ['Verein',team(k)||'–'],['Position',POSN[k.pos]||'–'],['Marktwert',fmt(k.mv/1e6)+' Mio'],
+    ['Trend seit gestern',k.d?(k.d>0?'+':'−')+(Math.abs(k.d)<1e6?Math.round(Math.abs(k.d)/1e3)+' Tsd':fmt(Math.abs(k.d)/1e6)+' Mio'):'±0'],
+    ['Tendenz Marktwert',(()=>{const g=gainMio(k);return g?(g>0?'+':'−')+fmt(Math.abs(g))+' Mio pro Woche':'±0'})()],
+    ['Punkteschnitt',k.ap?String(k.ap):'–'],['Punkte / Spiele',k.tp!=null||k.g!=null?`${k.tp!=null?fmt(k.tp):'–'} / ${k.g??'–'}`:'wird nachgeladen'],
+    ['Status (Kickbase)',s],['Transfermarkt',m?`noch ${leftTxt(m).replace('Markt · ','')} · ${fmt(m.prc/1e6)} Mio`+(m.kb?' · von Kickbase':' · von Manager'):'nicht gelistet']];
+  return r.map(([a,b])=>`<div class="f"><span>${esc(a)}</span><span class="v">${esc(b)}</span></div>`).join('');
+}
+function newsHtml(k){
+  const mine=NEWS.filter(n=>Array.isArray(n.p)&&n.p.includes(k.id)).slice(0,6);
+  const club=mine.length<3?NEWS.filter(n=>!(n.p||[]).length&&n.tm===k.t).slice(0,3-mine.length):[];
+  const row=(n,tag)=>/^https:\/\//.test(n.u||'')?`<a class="pk" href="${esc(n.u)}" target="_blank" rel="noopener"><span><div class="nm" style="white-space:normal">${esc(n.t)}</div><div class="mt">${esc(when(n.d))} · ${esc(n.s||'')}${tag}</div></span><span></span><span class="ck">›</span></a>`:'';
+  const li=/^[a-z0-9-]+_\d+$/.test(k.lu||'')?`<a class="pk" href="https://www.ligainsider.de/${k.lu}/" target="_blank" rel="noopener"><span style="color:var(--blue)">Bei LigaInsider ansehen</span><span></span><span class="ck">›</span></a>`:'';
+  return mine.map(n=>row(n,'')).join('')+club.map(n=>row(n,' · Vereins-News')).join('')+li||'<p class="empty">Keine aktuellen Meldungen</p>';
 }
 function openP(p,k){
   edit=p||null;k=k||K(p);
@@ -587,7 +657,7 @@ function openP(p,k){
   const linked=!!k;$('kbWrap').hidden=!linked;$('clubRow').hidden=linked;
   for(const r of document.querySelectorAll('.man'))r.hidden=linked;
   $('sPos').hidden=linked;$('ppHd').textContent=linked?'Priorität':'Position und Priorität';
-  if(linked){$('kbBox').innerHTML=kbRows(k);$('kbStand').textContent=`Stand ${when(KB.updated)}. Wird automatisch aktualisiert.`}
+  if(linked){$('kbBox').innerHTML=kbRows(k);$('kbNews').innerHTML=newsHtml(k);$('kbStand').textContent=`Stand ${when(KB.updated)}, täglich um 7 Uhr aktualisiert.`}
   $('delBtn').hidden=!p;$('delBtn').textContent='Spieler löschen';$('delBtn').dataset.sure='';$('fErr').textContent='';syncSeg();calc();$('dlg').showModal();
 }
 document.addEventListener('click',e=>{
@@ -633,7 +703,7 @@ function route(){const h=location.hash,v=h==='#aufstellung'?'vLu':h==='#spieler'
   for(const[id,n]of[['vPlan','nPlan'],['vPl','nPl'],['vLu','nLu']]){$(id).hidden=id!==v;if(id===v)$(n).setAttribute('aria-current','page');else $(n).removeAttribute('aria-current')}
   scrollTo(0,0)}
 addEventListener('hashchange',route);route();
-{let d=null;try{d=JSON.parse(localStorage.getItem(KBKEY))}catch(e){}if(d)setKB(d);linkPlan()}
+{for(const[k,f]of[[KBKEY,setKB],[FXKEY,setFX]]){let d=null;try{d=JSON.parse(localStorage.getItem(k))}catch(e){}if(d)f(d)}try{NEWS=JSON.parse(localStorage.getItem(NWKEY))?.items||[]}catch(e){}calcMB();linkPlan()}
 render();renderPl();loadKB();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-KB.loaded>5*60e3)loadKB()});
 try{navigator.storage?.persist?.()}catch(e){}
