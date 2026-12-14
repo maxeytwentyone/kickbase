@@ -147,7 +147,8 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
   </div>
   <div class="grp pitch" id="pitch"></div>
   <p class="ft">Grün = gekauft, roter Ring = fällt aus, oranger Ring = fraglich. Preis = Kaufpreis, sonst dein Max-Gebot.</p>
-  <button class="btn" id="autoBtn">Freie Plätze füllen</button>
+  <button class="btn" id="optBtn">Team auffüllen</button>
+  <button class="addr" id="autoBtn">Aus meinem Plan füllen</button>
 </section>
 
 <style>
@@ -191,6 +192,13 @@ textarea{-webkit-user-select:text;user-select:text;display:block;width:100%;bord
 .pk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;min-height:58px;padding:8px 16px;background:none;border:0;text-align:left;position:relative}
 .pk+.pk::before{content:"";position:absolute;top:0;right:0;left:16px;border-top:1px solid var(--sep);transform:scaleY(.5)}
 .pk .ck{color:var(--blue);font-weight:600;width:18px}
+.orow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;min-height:60px;padding:8px 8px 8px 16px;position:relative}
+.orow+.orow::before{content:"";position:absolute;top:0;right:0;left:60px;border-top:1px solid var(--sep);transform:scaleY(.5)}
+.rk.k{background:var(--green)}
+.xb{background:none;border:0;color:var(--mute);min-width:44px;min-height:44px;font-size:17px}
+.sumg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-top:12px}
+.sumg b{display:block;font-size:20px;font-weight:700}.sumg span{font-size:13px;color:var(--mute)}
+.busy{padding:28px 16px;text-align:center;color:var(--mute)}
 #bkSave>span:first-child,#bkCopy>span:first-child{color:var(--blue)}
 label.pk{cursor:pointer}
 </style>
@@ -251,6 +259,21 @@ label.pk{cursor:pointer}
     <input type="file" id="bkFile" accept="application/json,.json,.txt" hidden>
     <p class="ft">Dein Plan liegt nur auf diesem Gerät. Sichere ab und zu ein Backup in der Dateien-App.</p>
     <p class="err" id="sErr"></p>
+  </form>
+</dialog>
+
+<dialog id="odlg">
+  <div class="gr"></div>
+  <form id="of">
+    <div class="sh"><button type="button" class="link" data-close>Abbrechen</button><h2>Vorschlag</h2><button type="button" class="link" id="optApply">Übernehmen</button></div>
+    <div class="grp bc" id="optSum"></div>
+    <div class="hd">Formation</div>
+    <div class="seg" id="optForm"><button type="button" data-v="auto">Beste wählen</button><button type="button" data-v="cur" id="optCur">Aktuelle</button></div>
+    <div class="hd">Auswahl</div>
+    <div class="seg" id="optPool"><button type="button" data-v="all">Alle, Markt bevorzugt</button><button type="button" data-v="mkt">Nur Transfermarkt</button></div>
+    <div id="optList"></div>
+    <button type="button" class="addr" id="optReset" hidden></button>
+    <p class="ft" id="optNote"></p>
   </form>
 </dialog>
 
@@ -389,13 +412,13 @@ function renderPl(){
   if(!KB.ok){$('plList').innerHTML='<div class="grp"><p class="empty">Noch keine Kickbase-Daten. Sobald der Login bei GitHub eingerichtet ist und das Skript einmal gelaufen ist, erscheinen hier alle Bundesliga-Spieler.</p></div>';$('plCount').textContent='';$('plInfo').textContent='';return}
   const q=norm(ui.q),inPlan=new Set(players.map(p=>String(p.kb||'')));
   let L=KB.players.filter(k=>(ui.flt!=='mkt'||mkt(k.id))&&(ui.pos==='Alle'||POSN[k.pos]===ui.pos)&&(!q||norm(k.n).includes(q)||norm(team(k)).includes(q)));
-  const val=k=>k.mv>0&&k.ap>0?k.ap/(k.mv/1e6):0;
+  const val=k=>{if(!(k.mv>0))return 0;const e=expPts(k);return (e??(k.ap||0)*.5)/(k.mv/1e6)};
   const S={ap:(a,b)=>(b.ap||0)-(a.ap||0)||b.mv-a.mv,val:(a,b)=>val(b)-val(a),mv:(a,b)=>b.mv-a.mv,tr:(a,b)=>(b.d||0)-(a.d||0)}[ui.sort];
   L.sort(S);
   $('plCount').textContent=`${L.length} Spieler`;
   const shown=L.slice(0,ui.limit);
   $('plList').innerHTML=shown.length?`<div class="grp">${shown.map(k=>{
-    const meta=[stHtml(k),mkHtml(k.id),esc(team(k)),k.ap?'Ø '+k.ap:'',k.tp!=null&&k.g?`${fmt(k.tp)} Pkt / ${k.g} Sp.`:''].filter(Boolean).join(' · ');
+    const meta=[stHtml(k),mkHtml(k.id),esc(team(k)),k.ap?'Ø '+k.ap:'',k.g!=null?`${k.g} Sp.`:''].filter(Boolean).join(' · ');
     return `<button class="row" data-kb="${esc(k.id)}"><span class="rk b ps">${esc(POSN[k.pos]||'–')}</span><span><div class="nm">${esc(k.n||k.ln)}${inPlan.has(k.id)?'<span class="ip">Im Plan</span>':''}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
     +(L.length>shown.length?`<button class="addr" id="more">${L.length-shown.length} weitere anzeigen</button>`:''):`<div class="grp"><p class="empty">${ui.flt==='mkt'?'Gerade keine passenden Spieler auf eurem Transfermarkt.':'Keine Spieler gefunden.'}</p></div>`;
   $('plInfo').textContent=`Marktwerte: ${when(KB.updated)||'–'} · Transfermarkt: ${when(KB.mupd)||'–'}. Preis-Leistung = Punkteschnitt pro Mio Marktwert.`;
@@ -411,6 +434,7 @@ $('reload').onclick=()=>{$('reload').textContent='Lädt …';loadKB().finally(()
 const counts=f=>{const[a,m,s]=f.split('-').map(Number);return{TW:1,ABW:a,MF:m,ST:s}};
 function renderLU(){
   $('forms').innerHTML=FORMS.map(f=>`<button type="button" data-f="${f}" aria-pressed="${f===lu.formation}">${f}</button>`).join('');
+  const fa=$('forms').querySelector('[aria-pressed=true]');if(fa)$('forms').scrollLeft=Math.max(0,fa.offsetLeft-$('forms').offsetLeft-16);
   const c=counts(lu.formation);let total=0,open=0;
   $('pitch').innerHTML=['ST','MF','ABW','TW'].map(pos=>`<div class="pl">${Array.from({length:c[pos]},(_,i)=>{const p=byId(lu.slots[pos]?.[i]);
     if(p)total+=cost(p);else open++;const k=K(p),fl=k&&k.st?(UNAV.has(k.st)?' inj':' dbt'):'';
@@ -439,6 +463,101 @@ $('autoBtn').onclick=()=>{const c=counts(lu.formation),used=new Set(Object.value
     lu.slots[pos]=Array.from({length:c[pos]},(_,j)=>a[j]??null)}
   renderLU();save()};
 
+/* ---------- Team auffüllen ---------- */
+const STF={0:1,2:.8,4:.6,8:.9,16:.9,32:.9};
+const mdCount=()=>{let m=0;for(const k of KB.players)if(k.g>m)m=k.g;return m||14};
+function expPts(k){if(!k||k.g==null||!(k.st in STF))return null;const g=k.g,share=Math.min(1,g/mdCount()),avg=((k.ap||0)*g+60*3)/(g+3);return avg*share*STF[k.st]}
+function trendDay(k){if(!k)return 0;if(k.w!=null&&k.wd>=3)return k.w/k.wd;return k.d||0}
+function gainMio(k){if(!k||!k.mv)return 0;const g=trendDay(k)*7,cap=.25*k.mv;return Math.max(-cap,Math.min(cap,g))/1e6}
+const opt={auto:true,mkt:false,excl:new Set(),res:null};
+function fixedSet(){
+  const out=[],seen=new Set();
+  const add=p=>{if(!p||seen.has(p.id)||!POS.includes(p.pos))return;seen.add(p.id);const k=K(p);out.push({p,k,pos:p.pos,cost:cost(p),E:k?(expPts(k)??(k.ap||0)*.7):avgOf(p)})};
+  for(const t of tops()){const a=altOf(t);if(t.status==='Verloren'){if(a&&a.status!=='Verloren')add(a)}else add(t)}
+  for(const p of players)if(p.status==='Gekauft')add(p);
+  return out;
+}
+function knap(items,K,B){
+  const W=B+1,best=new Float64Array((K+1)*W).fill(-Infinity),keep=new Uint8Array(Math.max(1,items.length*(K+1)*W));
+  for(let b=0;b<W;b++)best[b]=0;
+  for(let i=0;i<items.length;i++){const c=items[i].cu,v=items[i].v,base=i*(K+1)*W;
+    for(let k=K;k>=1;k--){const row=k*W,prev=(k-1)*W;
+      for(let b=B;b>=c;b--){const cand=best[prev+b-c]+v;if(cand>best[row+b]){best[row+b]=cand;keep[base+row+b]=1}}}}
+  return {best,keep,K,W,items};
+}
+function pickK(d,k,b){const out=[];for(let i=d.items.length-1;i>=0&&k>0;i--){if(d.keep[i*(d.K+1)*d.W+k*d.W+b]){out.push(d.items[i]);b-=d.items[i].cu;k--}}return out}
+function combine(dp,n,W){
+  let cur=new Float64Array(W).fill(0);const steps=[];
+  for(const pos of POS){const k=n[pos],d=dp[pos];if(k<0||k>d.K)return null;
+    const A=d.best.subarray(k*W,(k+1)*W),nx=new Float64Array(W).fill(-Infinity),arg=new Int32Array(W);
+    for(let b=0;b<W;b++){let bv=-Infinity,ba=0;for(let x=0;x<=b;x++){const v=A[x]+cur[b-x];if(v>bv){bv=v;ba=x}}nx[b]=bv;arg[b]=ba}
+    steps.push({pos,k,arg});cur=nx}
+  if(!(cur[W-1]>-Infinity))return null;
+  let b=W-1;const pick={};
+  for(let s=steps.length-1;s>=0;s--){const {pos,k,arg}=steps[s],x=arg[b];pick[pos]=pickK(dp[pos],k,x);b-=x}
+  return {val:cur[W-1],pick};
+}
+function solveOpt(){
+  const fx=fixedSet(),fc={TW:0,ABW:0,MF:0,ST:0};for(const f of fx)fc[f.pos]++;
+  const R=set.budget-fx.reduce((s,f)=>s+f.cost,0),unit=R>100?.2:.1,B=Math.max(0,Math.floor(R/unit+1e-9)),W=B+1;
+  const res={fx,R,best:null};
+  res.withAp=KB.players.filter(k=>k.ap>0).length;res.known=KB.players.filter(k=>k.ap>0&&k.g!=null).length;
+  if(!KB.ok){res.err='Noch keine Kickbase-Daten.';return res}
+  if(R<=0){res.err='Deine festen Spieler brauchen schon das ganze Budget.';return res}
+  const forms=(opt.auto?FORMS:[lu.formation]).filter(f=>{const c=counts(f);return POS.every(k=>fc[k]<=c[k])});
+  if(!forms.length){res.err='Keine Formation passt zu deinen festen Spielern.';return res}
+  const need={TW:0,ABW:0,MF:0,ST:0};for(const f of forms){const c=counts(f);for(const k of POS)need[k]=Math.max(need[k],c[k]-fc[k])}
+  const fxKb=new Set(fx.map(f=>String(f.p.kb||''))),sB=(set.sB??10)/100,dp={};
+  for(const pos of POS){const items=[];
+    for(const k of KB.players){
+      if(POSN[k.pos]!==pos||fxKb.has(k.id)||opt.excl.has(k.id))continue;
+      const m=mkt(k.id);if(opt.mkt&&!m)continue;
+      const E=expPts(k);if(E==null||E<=0)continue;
+      const c=Math.max(k.mv,m?m.prc:0)*(1+sB)/1e6,cu=Math.ceil(c/unit-1e-9);if(cu>B)continue;
+      const g=gainMio(k);items.push({k,E,c,cu,m:!!m,g,v:E*(m?1.05:1)+2*g});
+    }
+    dp[pos]=knap(items,need[pos],B);
+  }
+  for(const f of forms){const c=counts(f),n={};for(const k of POS)n[k]=c[k]-fc[k];
+    const r=combine(dp,n,W);if(r&&(!res.best||r.val>res.best.val))res.best={...r,f}}
+  if(!res.best)res.err=opt.mkt?'Mit den Spielern auf dem Transfermarkt lässt sich die Startelf nicht im Budget füllen.':'Keine passende Kombination im Budget gefunden.';
+  return res;
+}
+const POSL={TW:'Torwart',ABW:'Abwehr',MF:'Mittelfeld',ST:'Sturm'};
+function renderOpt(){
+  for(const b of $('optForm').children)b.setAttribute('aria-pressed',(b.dataset.v==='auto')===opt.auto);
+  for(const b of $('optPool').children)b.setAttribute('aria-pressed',(b.dataset.v==='mkt')===opt.mkt);
+  $('optCur').textContent='Aktuelle ('+lu.formation+')';
+  const r=opt.res;if(!r){$('optSum').innerHTML='<p class="busy">Berechne …</p>';$('optList').innerHTML='';return}
+  $('optReset').hidden=!opt.excl.size;$('optReset').textContent=`Ausgeschlossene zurückholen (${opt.excl.size})`;
+  $('optNote').textContent=`Berücksichtigt nur Spieler mit bekannten Einsätzen (${r.known} von ${r.withAp}). Die Liste wächst jede Nacht. Erwartete Punkte = Punkteschnitt × Einsatzquote, Spieler vom Transfermarkt leicht bevorzugt. Gebot = Marktwert + ${fmt(set.sB??10)} % (Prio B). Tendenz = Marktwertänderung der letzten Tage, keine Garantie.`;
+  if(r.err&&!r.best){$('optSum').innerHTML=`<p class="empty">${esc(r.err)}</p>`;$('optList').innerHTML='';$('optApply').disabled=true;return}
+  $('optApply').disabled=false;
+  const b=r.best,chosen=POS.flatMap(p=>b.pick[p]||[]),spend=chosen.reduce((s,i)=>s+i.c,0);
+  const pts=r.fx.reduce((s,f)=>s+(f.E||0),0)+chosen.reduce((s,i)=>s+i.E,0),gain=chosen.reduce((s,i)=>s+i.g,0)+r.fx.reduce((s,f)=>s+(f.k?gainMio(f.k):0),0);
+  $('optSum').innerHTML=`<div class="bl">Erwartete Punkte pro Spieltag</div><div class="bn">${fmt(Math.round(pts))} <small>Startelf ${esc(b.f)}</small></div>
+    <div class="sumg"><div><b>${fmt(spend)}</b><span>Mio für ${chosen.length} Spieler</span></div><div><b style="color:${r.R-spend<0?'var(--red)':''}">${fmt(r.R-spend)}</b><span>Mio bleiben übrig</span></div>
+    <div><b>${fmt(r.R)}</b><span>Mio frei nach festen Spielern</span></div><div><b class="tr ${gain>=0?'up':'dn'}">${gain>=0?'+':'−'}${fmt(Math.abs(gain))}</b><span>Mio Tendenz pro Woche</span></div></div>`;
+  const fxRow=f=>`<div class="orow"><span class="rk ${f.p.status==='Gekauft'?'k':''}">${f.p.status==='Gekauft'?'✓':esc(f.p.rank||'B')}</span><span><div class="nm">${esc(f.p.name)}</div><div class="mt">${f.p.status==='Gekauft'?'gekauft':'fest eingeplant'}${f.k?' · '+esc(team(f.k)):''}</div></span><span class="pz">${fmt(f.cost)}<small>${f.p.status==='Gekauft'?'bezahlt':'max'}</small></span><span></span></div>`;
+  const itRow=i=>`<div class="orow"><span class="rk b ps">${esc(POSN[i.k.pos])}</span><span><div class="nm">${esc(i.k.n||i.k.ln)}</div><div class="mt">${[stHtml(i.k),i.m?mkHtml(i.k.id):'',esc(team(i.k)),'Ø '+i.k.ap,i.k.g+' Sp.',i.g?trHtml(i.g*1e6):''].filter(Boolean).join(' · ')}</div></span><span class="pz">${fmt(i.c)}<small>Gebot bis</small></span><button type="button" class="xb" data-ex="${esc(i.k.id)}" aria-label="${esc(i.k.n||i.k.ln)} ausschließen">✕</button></div>`;
+  $('optList').innerHTML=POS.map(pos=>{const f=r.fx.filter(x=>x.pos===pos),it=(b.pick[pos]||[]).sort((x,y)=>y.E-x.E);if(!f.length&&!it.length)return'';
+    return `<div class="hd">${POSL[pos]}</div><div class="grp">${f.map(fxRow).join('')}${it.map(itRow).join('')}</div>`}).join('');
+}
+function runOpt(){opt.res=null;renderOpt();setTimeout(()=>{opt.res=solveOpt();renderOpt()},30)}
+$('optBtn').onclick=()=>{opt.res=null;$('odlg').showModal();runOpt()};
+$('optForm').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.auto=b.dataset.v==='auto';runOpt()};
+$('optPool').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.mkt=b.dataset.v==='mkt';runOpt()};
+$('optList').onclick=e=>{const b=e.target.closest('[data-ex]');if(!b)return;opt.excl.add(b.dataset.ex);runOpt()};
+$('optReset').onclick=()=>{opt.excl.clear();runOpt()};
+$('optApply').onclick=()=>{const r=opt.res;if(!r||!r.best)return;
+  const b=r.best,slots={TW:[],ABW:[],MF:[],ST:[]};
+  for(const f of r.fx)slots[f.pos].push(f.p.id);
+  for(const pos of POS)for(const it of b.pick[pos]||[]){let p=players.find(x=>String(x.kb)===it.k.id);
+    if(!p){p={id:'kb'+it.k.id,name:it.k.n||it.k.ln,club:team(it.k),pos,prio:'B',status:'Beobachten',kb:it.k.id,mw:null,paid:null,pts:null,games:null,note:'Vorschlag aus „Team auffüllen“',rank:null,altFor:null,order:Date.now()};players.push(p)}
+    slots[pos].push(p.id)}
+  const c=counts(b.f);lu={formation:b.f,slots:Object.fromEntries(POS.map(k=>[k,Array.from({length:c[k]},(_,i)=>slots[k][i]??null)]))};
+  save();$('odlg').close();render();renderPl()};
+
 /* ---------- Spieler bearbeiten ---------- */
 function seg(el,opts,key){$(el).innerHTML=opts.map(o=>`<button type="button" data-v="${o}">${o}</button>`).join('');
   $(el).onclick=e=>{const b=e.target.closest('button');if(!b)return;form[key]=b.dataset.v;syncSeg();calc()}}
@@ -451,7 +570,7 @@ $('fMw').oninput=calc;
 function kbRows(k){
   const m=mkt(k.id),s=k.st?(ST[k.st]||['Nicht fit'])[0]+(k.sx?' – '+k.sx:''):'Fit';
   const r=[['Verein',team(k)||'–'],['Position',POSN[k.pos]||'–'],['Marktwert',fmt(k.mv/1e6)+' Mio'],['Trend seit gestern',k.d?(k.d>0?'+':'−')+(Math.abs(k.d)<1e6?Math.round(Math.abs(k.d)/1e3)+' Tsd':fmt(Math.abs(k.d)/1e6)+' Mio'):'±0'],
-    ['Punkteschnitt',k.ap?String(k.ap):'–'],['Punkte / Spiele',k.tp!=null?`${fmt(k.tp)} / ${k.g??'–'}`:'nur für Marktspieler'],['Status',s],['Transfermarkt',m?`noch ${leftTxt(m).replace('Markt · ','')} · ${fmt(m.prc/1e6)} Mio`+(m.kb?' · von Kickbase':' · von Manager'):'nicht gelistet']];
+    ['Punkteschnitt',k.ap?String(k.ap):'–'],['Punkte / Spiele',k.tp!=null||k.g!=null?`${k.tp!=null?fmt(k.tp):'–'} / ${k.g??'–'}`:'wird nachgeladen'],['Erwartet pro Spieltag',expPts(k)!=null?fmt(Math.round(expPts(k)))+' Pkt':'–'],['Tendenz Marktwert',(()=>{const g=gainMio(k);return g?(g>0?'+':'−')+fmt(Math.abs(g))+' Mio pro Woche':'±0'})()],['Status',s],['Transfermarkt',m?`noch ${leftTxt(m).replace('Markt · ','')} · ${fmt(m.prc/1e6)} Mio`+(m.kb?' · von Kickbase':' · von Manager'):'nicht gelistet']];
   return r.map(([a,b])=>`<div class="f"><span>${a}</span><span class="v">${esc(b)}</span></div>`).join('');
 }
 function openP(p,k){

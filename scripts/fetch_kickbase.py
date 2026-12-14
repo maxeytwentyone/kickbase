@@ -7,9 +7,10 @@ Umgebungsvariablen (als GitHub-Secrets anlegen):
   KICKBASE_EMAIL     Kickbase-Login (E-Mail)
   KICKBASE_PASSWORD  Kickbase-Passwort
   KICKBASE_LEAGUE    optional: Name (oder Teil davon) oder ID der Liga, falls du in mehreren bist
-  MODE               "values" = Marktwerte aller Spieler (abends, ca. 20 Abfragen)
-                     "market" = Transfermarkt + Details der Marktspieler (morgens, ca. 2-12 Abfragen)
-                     "both"   = beides (manueller Start)
+  KICKBASE_DETAILS   optional: höchstens so viele Spielerprofile pro Lauf (Standard 25, 0 = aus)
+  MODE               "both"   = alles in einem Lauf (Standard, täglich um 7 Uhr, ein Login):
+                                Marktwerte aller Spieler, Transfermarkt, fehlende Spielerprofile
+                     "values" / "market" = nur ein Teil (für manuelle Starts)
 
 Kickbase hat keine offizielle Schnittstelle. Die Endpunkte stammen aus der Community-Doku
 https://github.com/kevinskyba/kickbase-api-doc und können sich jederzeit ändern.
@@ -29,7 +30,9 @@ import urllib.request
 
 BASE = os.environ.get("KICKBASE_BASE", "https://api.kickbase.com").rstrip("/")
 OUT = pathlib.Path(os.environ.get("KICKBASE_OUT", "data/players.json"))
+HISTORY = pathlib.Path(os.environ.get("KICKBASE_HISTORY", str(OUT.parent / "history.json")))
 MODE = (os.environ.get("MODE") or "both").strip().lower()
+DETAILS_PER_RUN = int(os.environ.get("KICKBASE_DETAILS", "25"))  # höchstens so viele Spielerprofile pro Lauf (Einsätze, Punkte)
 DELAY = float(os.environ.get("KICKBASE_DELAY", "1.0"))  # Pause zwischen Abfragen, um Kickbase zu schonen
 HEADERS = {
     "Accept": "application/json",
@@ -129,10 +132,12 @@ def full_name(fn: str | None, ln: str | None) -> str:
     return f"{(fn or '').strip()} {(ln or '').strip()}".strip()
 
 
-def fetch_values(kb: Kickbase, comp: str, prev: dict[str, dict]) -> tuple[list[dict], dict[str, str]]:
+def fetch_values(kb: Kickbase, comp: str, prev: dict[str, dict], known_teams: dict[str, str] | None = None) -> tuple[list[dict], dict[str, str]]:
     """Marktwerte, Trend, Schnitt und Status aller Spieler über die 18 Vereinsseiten."""
-    table = kb.get(f"/v4/competitions/{comp}/table").get("it") or []
-    teams = {str(t.get("tid")): str(t.get("tn") or "") for t in table if t.get("tid") is not None}
+    teams = dict(known_teams or {})
+    if len(teams) < 18:  # Vereinsliste nur abfragen, wenn sie noch nicht bekannt ist (spart eine Abfrage pro Tag)
+        table = kb.get(f"/v4/competitions/{comp}/table").get("it") or []
+        teams = {str(t.get("tid")): str(t.get("tn") or "") for t in table if t.get("tid") is not None}
     if not teams:
         raise ApiError("Keine Vereine in der Tabelle gefunden")
     players: dict[str, dict] = {}
@@ -158,9 +163,103 @@ def fetch_values(kb: Kickbase, comp: str, prev: dict[str, dict]) -> tuple[list[d
                 "tp": old.get("tp"),
                 "g": old.get("g"),
                 "sx": old.get("sx", "") if st and st == old.get("st") else "",
+                "dts": old.get("dts"),
+                "w": old.get("w"),
+                "wd": old.get("wd"),
+                "apd": old.get("apd"),
             }
     print(f"Marktwerte: {len(teams)} Vereine, {len(players)} Spieler")
     return sorted(players.values(), key=lambda p: -p["mv"]), teams
+
+
+def apply_details(p: dict, d: dict) -> None:
+    """Überträgt die Profildaten (voller Name, Punkte, Einsätze, Verletzungstext) auf einen Spieler."""
+    p["n"] = full_name(d.get("fn"), d.get("ln") or p["ln"]) or p["n"]
+    if d.get("ln"):
+        p["ln"] = str(d["ln"])
+    if d.get("tp") is not None:
+        p["tp"] = d["tp"]
+    if d.get("smc") is not None:
+        p["g"] = d["smc"]
+    if d.get("st") is not None:
+        p["st"] = int(d["st"])
+    p["sx"] = str(d.get("stxt") or "") if p["st"] else ""
+    p["dts"] = now().date().isoformat()
+    p["apd"] = p.get("ap")  # Punkteschnitt zum Zeitpunkt des Profils: ändert er sich, gab es neue Spiele
+
+
+def needs_details(p: dict) -> bool:
+    """Profil fehlt, oder es ist älter als 6 Tage und der Spieler hat seitdem gespielt (Schnitt hat sich geändert).
+    In der Winterpause ändert sich nichts, dann wird auch nichts neu geladen."""
+    if p.get("g") is None:
+        return True
+    stale_before = (now() - dt.timedelta(days=6)).date().isoformat()
+    return (p.get("dts") or "") < stale_before and p.get("apd") != p.get("ap")
+
+
+def fetch_details_backfill(kb: Kickbase, comp: str, players: list[dict], limit: int) -> None:
+    """Lädt pro Lauf höchstens `limit` Spielerprofile nach, nur für brauchbare Kandidaten (Schnitt ab 40):
+    zuerst bezahlbare Spieler (bis 30 Mio) ohne Einsatzdaten, nach Punkteschnitt. Sind alle erfasst,
+    wird nur noch nachgeladen, wenn ein Spieler neu gespielt hat."""
+    if limit <= 0:
+        return
+    pool = [p for p in players if p.get("ap", 0) >= 40 and p.get("st") != 128 and needs_details(p)]
+    pool.sort(key=lambda p: (p.get("mv", 0) > 30_000_000, p.get("g") is not None, -p.get("ap", 0)))
+    todo = pool[:limit]
+    failed = 0
+    for p in todo:
+        try:
+            apply_details(p, kb.get(f"/v4/competitions/{comp}/players/{p['id']}"))
+        except ApiError as e:
+            if e.code == 429:
+                raise
+            failed += 1
+    relevant = [p for p in players if p.get("ap", 0) >= 40 and p.get("st") != 128]
+    known = sum(1 for p in relevant if p.get("g") is not None)
+    print(f"Profile: {len(todo) - failed} nachgeladen, {known} von {len(relevant)} Kandidaten erfasst"
+          + (f", {failed} fehlgeschlagen" if failed else ""))
+
+
+def update_history(players: list[dict]) -> None:
+    """Speichert einmal pro Tag die Marktwerte (letzte 21 Tage) und trägt den Verlauf der letzten 7 Tage ein."""
+    today = now().date().isoformat()
+    hist = {"dates": [], "mv": {}}
+    if HISTORY.exists():
+        try:
+            hist = json.loads(HISTORY.read_text("utf-8"))
+        except ValueError:
+            pass
+    dates, mv = list(hist.get("dates") or []), dict(hist.get("mv") or {})
+    if dates and dates[-1] == today:
+        col = len(dates) - 1
+    else:
+        dates.append(today)
+        col = len(dates) - 1
+    for p in players:
+        row = list(mv.get(p["id"]) or [])
+        row += [None] * (len(dates) - len(row))
+        row[col] = p.get("mv")
+        mv[p["id"]] = row
+    for pid in list(mv):
+        mv[pid] = (mv[pid] + [None] * (len(dates) - len(mv[pid])))[:len(dates)]
+    if len(dates) > 21:
+        cut = len(dates) - 21
+        dates = dates[cut:]
+        mv = {k: v[cut:] for k, v in mv.items()}
+    mv = {k: v for k, v in mv.items() if any(x is not None for x in v)}
+    HISTORY.parent.mkdir(parents=True, exist_ok=True)
+    HISTORY.write_text(json.dumps({"dates": dates, "mv": mv}, separators=(",", ":")), "utf-8")
+    # Veränderung über bis zu 7 Tage
+    last = len(dates) - 1
+    for p in players:
+        row = mv.get(p["id"]) or []
+        base_i = next((i for i in range(max(0, last - 7), last) if i < len(row) and row[i]), None)
+        if base_i is None or not p.get("mv"):
+            p["w"], p["wd"] = None, None
+            continue
+        span = (dt.date.fromisoformat(dates[last]) - dt.date.fromisoformat(dates[base_i])).days
+        p["w"], p["wd"] = int(p["mv"] - row[base_i]), span
+    print(f"Marktwert-Verlauf: {len(dates)} Tage gespeichert")
 
 
 def fetch_market(kb: Kickbase, league_id: str, comp: str, players: list[dict]) -> list[dict]:
@@ -199,6 +298,8 @@ def fetch_market(kb: Kickbase, league_id: str, comp: str, players: list[dict]) -
     failed = 0
     for m in market:
         p = by_id[m["id"]]
+        if not needs_details(p):
+            continue
         try:
             d = kb.get(f"/v4/competitions/{comp}/players/{m['id']}")
         except ApiError as e:
@@ -206,16 +307,7 @@ def fetch_market(kb: Kickbase, league_id: str, comp: str, players: list[dict]) -
                 raise
             failed += 1
             continue
-        p["n"] = full_name(d.get("fn"), d.get("ln") or p["ln"]) or p["n"]
-        if d.get("ln"):
-            p["ln"] = str(d["ln"])
-        if d.get("tp") is not None:
-            p["tp"] = d["tp"]
-        if d.get("smc") is not None:
-            p["g"] = d["smc"]
-        if d.get("st") is not None:
-            p["st"] = int(d["st"])
-        p["sx"] = str(d.get("stxt") or "") if p["st"] else ""
+        apply_details(p, d)
     print(f"Transfermarkt: {len(market)} Spieler" + (f", {failed} Details fehlgeschlagen" if failed else ""))
     return market
 
@@ -248,11 +340,14 @@ def main() -> None:
     updated, market_updated = prev.get("updated"), prev.get("market_updated")
     try:
         if mode in ("values", "both"):
-            players, teams = fetch_values(kb, comp, prev_players)
+            players, teams = fetch_values(kb, comp, prev_players, prev.get("teams") or {})
             updated = iso(now())
         if mode in ("market", "both"):
             market = fetch_market(kb, league_id, comp, players)
             market_updated = iso(now())
+        if mode in ("values", "both"):
+            fetch_details_backfill(kb, comp, players, DETAILS_PER_RUN)
+            update_history(players)
     except ApiError as e:
         sys.exit(f"Abbruch: {e}")
 

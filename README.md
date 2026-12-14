@@ -8,10 +8,10 @@ iPhone: in Safari öffnen → Teilen → „Zum Home-Bildschirm“.
 ## Daten
 
 - Dein Plan (Ziele, Gebote, Aufstellung) liegt nur auf deinem Gerät. Backup unter „Budget & Backup“.
-- Die Kickbase-Daten holt `scripts/fetch_kickbase.py` per GitHub Action (`.github/workflows/kickbase-daten.yml`) und speichert sie in `data/players.json`:
-  - abends ca. 22:35 Uhr: Marktwerte aller Spieler (ca. 20 Abfragen)
-  - morgens ca. 7 Uhr: Transfermarkt eurer Liga plus Details der Marktspieler (wenige Abfragen)
-  - manuell: Actions → „Kickbase-Daten aktualisieren“ → „Run workflow“
+- Die Kickbase-Daten holt `scripts/fetch_kickbase.py` per GitHub Action (`.github/workflows/kickbase-daten.yml`) und speichert sie in `data/players.json` und `data/history.json`.
+- Kickbase wird nur **einmal täglich gegen 7 Uhr** abgefragt, mit einem Login: Marktwerte aller Spieler (18 Vereinsseiten), euer Transfermarkt und höchstens 25 fehlende Spielerprofile (Einsätze, Punkte). Sind alle Profile erfasst, werden nur noch Spieler nachgeladen, die neu gespielt haben – in der Winterpause also keine.
+- Die App selbst greift nie auf Kickbase zu. Alles (Liste, Plan, „Team auffüllen“) rechnet mit dem Stand von 7 Uhr.
+- Manuell starten (zusätzlicher Zugriff): Actions → „Kickbase-Daten aktualisieren“ → „Run workflow“.
 
 ## Einrichtung
 
