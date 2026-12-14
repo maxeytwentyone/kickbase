@@ -503,6 +503,7 @@ function solveOpt(){
   const res={fx,R,best:null};
   res.withAp=KB.players.filter(k=>k.ap>0).length;res.known=KB.players.filter(k=>k.ap>0&&k.g!=null).length;
   if(!KB.ok){res.err='Noch keine Kickbase-Daten.';return res}
+  if(!res.known){res.err='Noch keine Einsatzdaten. Die ersten Spieler kommen mit dem nächsten Abruf um 7 Uhr, danach jeden Tag weitere.';return res}
   if(R<=0){res.err='Deine festen Spieler brauchen schon das ganze Budget.';return res}
   const forms=(opt.auto?FORMS:[lu.formation]).filter(f=>{const c=counts(f);return POS.every(k=>fc[k]<=c[k])});
   if(!forms.length){res.err='Keine Formation passt zu deinen festen Spielern.';return res}
