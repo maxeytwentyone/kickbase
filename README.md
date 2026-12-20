@@ -25,6 +25,12 @@ Unter Settings → Secrets and variables → Actions → „New repository secre
 | `KICKBASE_PASSWORD` | dein Kickbase-Passwort |
 | `KICKBASE_LEAGUE` | optional: Name deiner Liga (oder ein Teil davon), falls du in mehreren Ligen bist |
 
+## Weiterentwickeln
+
+- Mit Claude Code: In der Claude-App unter „Code“ dieses Repo auswählen. Die Regeln fürs Projekt stehen in `CLAUDE.md`.
+- Tests ohne Netz und ohne Kickbase: `python3 -m pytest tests -q`, Klick-Test der App: `python3 tests/ui_smoke.py` (braucht Playwright).
+- `scripts/fetch_kickbase.py` fragt das echte Kickbase nur in GitHub Actions ab und bricht überall sonst vorher ab.
+
 ## Hinweis
 
 Kickbase hat keine offizielle Schnittstelle. Das Skript nutzt die inoffizielle API (Community-Doku: https://github.com/kevinskyba/kickbase-api-doc), liest nur und kann jederzeit aufhören zu funktionieren. Die Nutzung erfolgt auf eigenes Risiko.

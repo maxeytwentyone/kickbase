@@ -16,6 +16,10 @@ Kickbase hat keine offizielle Schnittstelle. Die Endpunkte stammen aus der Commu
 https://github.com/kevinskyba/kickbase-api-doc und können sich jederzeit ändern.
 Das Skript liest nur: Es bietet nicht, verkauft nichts und ändert nichts in der Liga.
 Ins Log schreibt es nur Zahlen, keine Liga- oder Managernamen (Logs öffentlicher Repos sind öffentlich).
+
+Gegen das echte Kickbase läuft es nur in GitHub Actions (geplanter Lauf gegen 7 Uhr oder ein Start von Hand
+in GitHub). Überall sonst, etwa lokal oder in einer Claude-Code-Session, bricht es ab, bevor es eine Anfrage
+schickt. Zum Testen: python3 tests/test_abruf.py (Fake-Kickbase, kein Netz).
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ import pathlib
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import sources  # Spielplan, News, LigaInsider (ohne Kickbase-Konto)
@@ -54,6 +59,14 @@ class ApiError(Exception):
         self.code = code
 
 
+def guard_real_api() -> None:
+    """Das echte Kickbase nur aus GitHub Actions abfragen. So bleibt es bei dem einen Zugriff pro Tag mit Max' Konto."""
+    host = (urllib.parse.urlparse(BASE).hostname or "").lower()
+    if (host == "kickbase.com" or host.endswith(".kickbase.com")) and os.environ.get("GITHUB_ACTIONS") != "true":
+        sys.exit("Abbruch: Das echte Kickbase wird nur aus der GitHub Action abgefragt (täglich gegen 7 Uhr). "
+                 "Zum Testen KICKBASE_BASE auf den Fake-Server setzen: python3 tests/test_abruf.py")
+
+
 def now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 
@@ -64,6 +77,7 @@ def iso(t: dt.datetime) -> str:
 
 class Kickbase:
     def __init__(self) -> None:
+        guard_real_api()
         self.token: str | None = None
         self.calls = 0
 
@@ -396,6 +410,7 @@ def fetch_form(kb: Kickbase, comp: str, teams: dict[str, str], last_md: int | No
 
 
 def main() -> None:
+    guard_real_api()
     email = os.environ.get("KICKBASE_EMAIL", "").strip()
     password = os.environ.get("KICKBASE_PASSWORD", "")
     if not email or not password:
