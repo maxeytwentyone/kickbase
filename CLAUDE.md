@@ -22,7 +22,7 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 | Datei | Inhalt |
 | --- | --- |
 | `index.html` | Die ganze App: HTML, CSS und JS in einer Datei, ohne Build und ohne Abhängigkeiten |
-| `sw.js` | Service Worker (network-first). Bei Änderungen an der App `CACHE` hochzählen, zurzeit `kickbase-v9` |
+| `sw.js` | Service Worker (network-first). Bei Änderungen an der App `CACHE` hochzählen, zurzeit `kickbase-v10` |
 | `manifest.webmanifest`, `icon-*.png`, `.nojekyll` | Home-Bildschirm-App und GitHub Pages |
 | `scripts/fetch_kickbase.py` | Täglicher Abruf, nur mit der Standardbibliothek. Die Kickbase-API ist inoffiziell, Community-Doku: https://github.com/kevinskyba/kickbase-api-doc |
 | `scripts/sources.py` | Quellen ohne Kickbase-Konto: OpenLigaDB (Spielplan, Tabelle), kicker-RSS und die LigaInsider-Vereinsseiten (voraussichtliche Aufstellung, Ausfälle, News, 2 s Pause pro Seite) |
@@ -48,6 +48,7 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 - **Bewertung (`calcMB`, `signals`):** Die erwarteten Punkte ergeben sich aus dem geschrumpften Schnitt, der Form, der Startelf-Chance (LigaInsider, Status) und dem Programm. Das Programm ist die Gegnerstärke aus OpenLigaDB für 1, 3 oder 5 Partien ab `PLAN_FROM` = 2026-12-21. Daraus berechnet die App Moneyball-Score, Beliebtheit, realistischen Preis (`overpay`, `expPrice`) und den Geheimtipp-Score, nach dem standardmäßig sortiert wird. Dazu kommen Signale wie „Neue Rolle“.
 - **Team auffüllen (`solveOpt`):** Rucksack-DP je Position, kombiniert über alle Formationen. Rechnet standardmäßig mit realistischen Preisen.
 - **Formationen:** 4-4-2, 4-2-4, 3-4-3, 4-3-3, 5-3-2, 3-5-2, 5-4-1, 4-5-1, 3-6-1, 5-2-3.
+- **Vereinsfarben (`CLUBS`, `avS`):** Die Kreise mit den Initialen (Spielfeld, Kader, Auswahl, Team auffüllen) haben Grund-, Schrift- und Ringfarbe des Vereins, erkannt am Vereinsnamen. Gekauft = grüner Haken, geplant = blau gestrichelter Ring. Bewusst keine Fotos oder Logos von LigaInsider oder Kickbase: Repo und App sind öffentlich.
 - **Design:** wie eine iOS-App (folgt Hell/Dunkel, Akzent iOS-Blau, Spielfeld neutral grau, großer Titel, Karten), gebaut fürs iPhone.
 
 ## Testen
