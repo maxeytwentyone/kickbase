@@ -3,17 +3,22 @@ name: Kickbase-Daten aktualisieren
 # Kickbase wird nur einmal täglich abgefragt: morgens gegen 7 Uhr, mit einem einzigen Login.
 # Die Marktwerte von Kickbase ändern sich nur abends um 22 Uhr, der 7-Uhr-Stand ist also der aktuelle des Tages.
 # Die App selbst greift nie auf Kickbase zu, sie liest nur data/players.json.
+#
+# Pünktlich um 7 Uhr startet den Tageslauf ein externer Wecker über workflow_dispatch mit mode=daily (siehe README).
+# GitHubs eigener Zeitplan bleibt als Ersatz: Er startet geplante Läufe zurzeit oft Stunden zu spät
+# (Dezember 2026: 5–10 Stunden). Der Tageslauf (daily) fragt Kickbase nur ab, wenn heute noch kein Abruf war.
+# Wer zuerst kommt, holt die Daten, der zweite endet vor dem Login.
 
 on:
   schedule:
-    # 5:55 UTC = 6:55 Uhr Winterzeit (GitHub startet geplante Läufe oft einige Minuten bis Stunden später)
-    - cron: "55 5 * * *"
+    - cron: "55 6 * * *"
+      timezone: "Europe/Berlin"
   workflow_dispatch:
     inputs:
       mode:
-        description: "both = alles (Standard), values = nur Marktwerte, market = nur Transfermarkt"
+        description: "both = alles (Standard), values = nur Marktwerte, market = nur Transfermarkt, daily = Tageslauf (nur, wenn heute noch nicht abgefragt)"
         type: choice
-        options: [both, values, market]
+        options: [both, values, market, daily]
         default: both
 
 permissions:
@@ -28,9 +33,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          # Neuester Stand des Branches, nicht der beim Auslösen: Wartet ein zweiter Tageslauf, sieht er so die Daten des ersten
+          ref: ${{ github.ref }}
+          # Letzte Daten-Commits, aus denen das Skript einmalig die zuletzt erkannten Aufstellungen holt
+          fetch-depth: 30
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -39,7 +49,7 @@ jobs:
           KICKBASE_EMAIL: ${{ secrets.KICKBASE_EMAIL }}
           KICKBASE_PASSWORD: ${{ secrets.KICKBASE_PASSWORD }}
           KICKBASE_LEAGUE: ${{ secrets.KICKBASE_LEAGUE }}
-          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'both' }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'daily' }}
         run: python scripts/fetch_kickbase.py
 
       - name: Neue Daten speichern

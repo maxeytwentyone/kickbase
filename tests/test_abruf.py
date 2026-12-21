@@ -11,6 +11,7 @@ import importlib
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import urllib.request
@@ -88,6 +89,102 @@ def test_ganzer_lauf():
     assert sum("teamcenter" in c for c in first) == 3
     assert not any("teamcenter" in c for c in second)
     assert len(second) < len(first), (len(first), len(second))
+
+
+def kb_env(tmp: str, port: int, **extra) -> dict:
+    return dict(KICKBASE_BASE=f"http://127.0.0.1:{port}", KICKBASE_EMAIL="max@example.com", KICKBASE_PASSWORD="pw",
+                KICKBASE_LEAGUE="12er", KICKBASE_OUT=f"{tmp}/players.json", KICKBASE_DELAY="0", **extra)
+
+
+def test_aufstellung_bleibt_nach_dem_spiel():
+    """Nach dem Spiel zeigt LigaInsider bis zur nächsten Prognose keine Aufstellung. Die zuletzt erkannte gilt
+    weiter (mit ihrem Datum), Ausfälle kommen immer von der aktuellen Seite."""
+    srv, port = mock_kickbase.start()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = kb_env(tmp, port, MODE="both")
+            with fetch_module(**env) as fk:
+                fk.main()
+                today = fk.berlin_date()
+            data = read(tmp, "players.json")
+            assert data["li"] == {"2": {"d": today, "s": ["4001"]}}, data["li"]
+            # Aufstellung als die vom Freitag markieren, dann Seite ohne Aufstellung (Bayern hat gespielt)
+            data["li"]["2"]["d"] = "2026-12-18"
+            pathlib.Path(tmp, "players.json").write_text(json.dumps(data), "utf-8")
+            fake_sources.BAYERN = fake_sources.LI_BAYERN_NACH_SPIEL
+            with fetch_module(**env) as fk:
+                fk.main()
+            data = read(tmp, "players.json")
+            by = {p["id"]: p for p in data["players"]}
+            assert data["li"]["2"] == {"d": "2026-12-18", "s": ["4001"]}, "letzte Aufstellung behalten"
+            assert by["4001"]["ls"] == 1, "Pavlović bleibt in der Startelf"
+            assert by["1685"]["ls"] == -1 and "Sperre" in by["1685"]["lr"], "Ausfall von der aktuellen Seite"
+            assert by["383"]["ls"] == 0 and by["383"]["lr"] == "", "Ulreich wieder fit, aber nicht in der Startelf"
+            assert by["6001"]["ls"] is None and "7" not in data["li"], "Leverkusen hatte nie eine Aufstellung"
+            # Neue Prognose erscheint: wieder aktuell
+            fake_sources.BAYERN = fake_sources.LI_BAYERN
+            with fetch_module(**env) as fk:
+                fk.main()
+            assert read(tmp, "players.json")["li"]["2"]["d"] == today
+    finally:
+        fake_sources.BAYERN = fake_sources.LI_BAYERN
+        srv.shutdown()
+
+
+def test_aufstellung_aus_alten_daten():
+    """Umstellung: Die alte players.json hat noch kein li. Die Startelf kommt dann aus den alten ls-Werten
+    oder, wenn dort keine steht, aus der git-Historie der Daten."""
+    with tempfile.TemporaryDirectory() as tmp:
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
+                                        cwd=tmp, check=True, capture_output=True)
+        run("init", "-q")
+        (pathlib.Path(tmp) / "data").mkdir()
+        team = lambda tid, ls, n=11: [{"id": f"{tid}{i:02d}", "t": tid, "ls": ls} for i in range(n)]
+        old = {"updated": "2026-12-18T11:53:33Z", "players": team("3", 1) + team("4", 1, 8)}
+        pathlib.Path(tmp, "data/players.json").write_text(json.dumps(old), "utf-8")
+        run("add", "data")
+        run("commit", "-q", "-m", "Daten 18.12.")
+        prev = {"updated": "2026-12-20T11:30:16Z", "players": team("2", 1) + team("3", None) + team("4", None)}
+        pathlib.Path(tmp, "data/players.json").write_text(json.dumps(prev), "utf-8")
+        run("commit", "-q", "-am", "Daten 20.12.")
+        players = [dict(p) for p in prev["players"]]
+        cwd = os.getcwd()
+        os.chdir(tmp)
+        try:
+            with fetch_module(KICKBASE_OUT="data/players.json") as fk:
+                li = fk.apply_lineups(players, {"2": "Bayern", "3": "Dortmund", "4": "Leverkusen"}, {},
+                                      {"fetched": {"2", "3", "4"}, "lineup": {}}, prev)
+        finally:
+            os.chdir(cwd)
+    assert li["2"]["d"] == "2026-12-20" and len(li["2"]["s"]) == 11, "aus den ls-Werten der letzten Daten"
+    assert li["3"]["d"] == "2026-12-18" and len(li["3"]["s"]) == 11, "aus der git-Historie"
+    assert "4" not in li, "8 Spieler sind keine erkannte Aufstellung"
+    by = {p["id"]: p for p in players}
+    assert by["200"]["ls"] == 1 and by["300"]["ls"] == 1 and by["400"]["ls"] is None
+
+
+def test_tageslauf_nur_einmal():
+    """Externer Wecker und GitHub-Zeitplan lösen beide aus: Kickbase wird trotzdem nur einmal am Tag abgefragt."""
+    srv, port = mock_kickbase.start()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = kb_env(tmp, port, MODE="daily")
+            mock_kickbase.H.calls.clear()
+            with fetch_module(**env) as fk:
+                fk.main()
+            assert mock_kickbase.H.calls, "erster Tageslauf fragt ab"
+            before = pathlib.Path(tmp, "players.json").read_text("utf-8")
+            mock_kickbase.H.calls.clear()
+            with fetch_module(**env) as fk:
+                fk.main()
+            assert mock_kickbase.H.calls == [], "zweiter Tageslauf am selben Tag: keine Anfrage an Kickbase"
+            assert pathlib.Path(tmp, "players.json").read_text("utf-8") == before
+            # Start von Hand (both) fragt weiterhin ab
+            with fetch_module(**dict(env, MODE="both")) as fk:
+                fk.main()
+            assert mock_kickbase.H.calls
+    finally:
+        srv.shutdown()
 
 
 def test_sperre_ohne_github_actions():

@@ -8,8 +8,11 @@ Umgebungsvariablen (als GitHub-Secrets anlegen):
   KICKBASE_PASSWORD  Kickbase-Passwort
   KICKBASE_LEAGUE    optional: Name (oder Teil davon) oder ID der Liga, falls du in mehreren bist
   KICKBASE_DETAILS   optional: höchstens so viele Spielerprofile pro Lauf (Standard 25, 0 = aus)
-  MODE               "both"   = alles in einem Lauf (Standard, täglich um 7 Uhr, ein Login):
+  MODE               "both"   = alles in einem Lauf (Standard, ein Login):
                                 Marktwerte aller Spieler, Transfermarkt, fehlende Spielerprofile
+                     "daily"  = Tageslauf um 7 Uhr: wie "both", aber nur, wenn Kickbase heute (deutsche Zeit)
+                                noch nicht abgefragt wurde. Sonst endet er vor dem Login. So bleibt es bei einem
+                                Abruf pro Tag, auch wenn der externe Wecker und GitHubs Zeitplan beide auslösen.
                      "values" / "market" = nur ein Teil (für manuelle Starts)
 
 Kickbase hat keine offizielle Schnittstelle. Die Endpunkte stammen aus der Community-Doku
@@ -27,6 +30,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import time
 import urllib.error
@@ -73,6 +77,25 @@ def now() -> dt.datetime:
 
 def iso(t: dt.datetime) -> str:
     return t.isoformat().replace("+00:00", "Z")
+
+
+def berlin_date(t: dt.datetime | str | None = None) -> str:
+    """Datum in deutscher Zeit (YYYY-MM-DD), für einen Zeitpunkt oder einen ISO-Zeitstempel wie in players.json."""
+    if isinstance(t, str):
+        t = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
+    t = t or now()
+    try:
+        from zoneinfo import ZoneInfo
+        return t.astimezone(ZoneInfo("Europe/Berlin")).date().isoformat()
+    except Exception:  # ohne Zeitzonen-Daten: Winterzeit
+        return t.astimezone(dt.timezone(dt.timedelta(hours=1))).date().isoformat()
+
+
+def fetched_today(updated: str | None) -> bool:
+    try:
+        return bool(updated) and berlin_date(updated) == berlin_date()
+    except ValueError:
+        return False
 
 
 class Kickbase:
@@ -333,10 +356,83 @@ def fetch_market(kb: Kickbase, league_id: str, comp: str, players: list[dict]) -
     return market
 
 
-def run_external(kb: Kickbase, comp: str, teams: dict[str, str], players: list[dict]) -> dict:
+def recover_lineups(missing: list[str]) -> dict[str, dict]:
+    """Sucht für Vereine ohne bekannte Aufstellung die zuletzt erkannte in den letzten Daten-Commits
+    (git-Historie von players.json, die Action holt dafür die letzten 30 Commits). Nötig nur einmal nach der
+    Umstellung auf gespeicherte Aufstellungen. Ohne git-Historie, etwa in den Tests, liefert sie nichts."""
+    if not missing or OUT.is_absolute():
+        return {}
+    git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True, timeout=60, check=True).stdout
+    try:
+        log = git("log", "-n", "30", "--format=%H %cI", "--", OUT.as_posix())
+    except Exception:
+        return {}
+    found: dict[str, dict] = {}
+    for line in log.splitlines():
+        sha, when = line.split()
+        try:
+            old = json.loads(git("show", f"{sha}:./{OUT.as_posix()}"))
+        except Exception:
+            continue
+        for tid in missing:
+            starters = sorted(str(p["id"]) for p in old.get("players") or [] if p.get("t") == tid and p.get("ls") == 1)
+            if tid not in found and len(starters) >= 9:
+                found[tid] = {"d": berlin_date(old.get("updated") or when), "s": starters}
+        if len(found) == len(missing):
+            break
+    return found
+
+
+def apply_lineups(players: list[dict], teams: dict[str, str], status: dict, info: dict, prev: dict) -> dict:
+    """Überträgt die LigaInsider-Angaben auf die Spieler und gibt die Aufstellungen je Verein zurück
+    ({Vereins-ID: {"d": Datum, "s": [Kickbase-IDs der Startelf]}}).
+
+    Nach dem Spiel eines Vereins zeigt LigaInsider keine voraussichtliche Aufstellung mehr, bis die Prognose
+    für das nächste Spiel erscheint, in der Winterpause also wochenlang. Dann gilt die zuletzt erkannte weiter,
+    "d" sagt, von wann sie ist. Wer fehlt und warum, kommt immer von der aktuellen Seite."""
+    today = berlin_date()
+    lineups = {tid: {"d": today, "s": s} for tid, s in info["lineup"].items()}
+    prev_li = prev.get("li") or {}
+    by_team: dict[str, list[dict]] = {}
+    for p in players:
+        by_team.setdefault(p.get("t"), []).append(p)
+    missing = []
+    for tid in teams:
+        if tid in lineups:
+            continue
+        old = prev_li.get(tid)
+        if not old:  # players.json von vor der Umstellung: Startelf steckt nur in den alten ls-Werten
+            starters = sorted(p["id"] for p in by_team.get(tid, []) if p.get("ls") == 1)
+            old = {"d": berlin_date(prev["updated"]), "s": starters} if len(starters) >= 9 and prev.get("updated") else None
+        if old:
+            lineups[tid] = old
+        else:
+            missing.append(tid)
+    lineups.update(recover_lineups(missing))
+    for p in players:
+        if p.get("t") not in info["fetched"]:
+            continue  # Seite heute nicht geladen: alte Angaben bleiben stehen
+        s = status.get(p["id"])
+        lineup = lineups.get(p.get("t"))
+        p["lu"] = (s or {}).get("lu") or p.get("lu")
+        if s and s.get("ls") == -1:
+            p["ls"], p["lr"] = -1, s.get("lr") or ""
+        elif lineup and p["id"] in lineup["s"]:
+            p["ls"], p["lr"] = 1, ""
+        elif lineup and s:
+            p["ls"], p["lr"] = 0, ""
+        else:
+            p["ls"], p["lr"] = None, ""
+    kept = [tid for tid in lineups if tid not in info["lineup"]]
+    print(f"Aufstellungen: {len(info['lineup'])} aktuell, {len(kept)} vom letzten Spiel behalten, "
+          f"{sum(1 for tid in teams if tid not in lineups)} unbekannt")
+    return {tid: lineups[tid] for tid in teams if tid in lineups}
+
+
+def run_external(kb: Kickbase, comp: str, teams: dict[str, str], players: list[dict], prev: dict) -> dict:
     """Spielplan (OpenLigaDB), Form (Kickbase, nur nach einem neuen Spieltag), LigaInsider und kicker-News.
     Fällt eine Quelle aus, bleiben deren alte Daten stehen."""
-    out: dict = {}
+    out: dict = {"li": prev.get("li") or {}}
     fx = None
     try:
         fx = sources.fetch_openligadb(teams)
@@ -348,14 +444,11 @@ def run_external(kb: Kickbase, comp: str, teams: dict[str, str], players: list[d
     except ApiError as e:
         print(f"Form fehlgeschlagen: {e}")
     try:
-        status, li_news = sources.fetch_ligainsider(teams, players)
-    except Exception as e:
+        status, li_news, li_info = sources.fetch_ligainsider(teams, players)
+        out["li"] = apply_lineups(players, teams, status, li_info, prev)
+    except Exception as e:  # alte Angaben bleiben stehen
         print(f"LigaInsider fehlgeschlagen ({type(e).__name__})")
-        status, li_news = None, []
-    if status is not None:
-        for p in players:
-            s = status.get(p["id"]) or {}
-            p["ls"], p["lr"], p["lu"] = s.get("ls"), s.get("lr") or "", s.get("lu")
+        li_news = []
     items = list(li_news)
     try:
         items += sources.fetch_kicker()
@@ -424,7 +517,12 @@ def main() -> None:
             prev = {}
     prev_players = {p["id"]: p for p in prev.get("players") or [] if isinstance(p, dict) and p.get("id")}
 
-    mode = MODE if MODE in ("values", "market", "both") else "both"
+    mode = MODE if MODE in ("values", "market", "both", "daily") else "both"
+    if mode == "daily":
+        if fetched_today(prev.get("updated")):
+            print(f"Tageslauf: Kickbase wurde heute schon abgefragt (Stand {prev.get('updated')}), kein zweiter Abruf.")
+            return
+        mode = "both"
     if mode == "market" and not prev_players:
         mode = "both"  # beim allerersten Lauf braucht die App die Spielerliste
 
@@ -449,9 +547,9 @@ def main() -> None:
     except ApiError as e:
         sys.exit(f"Abbruch: {e}")
 
-    extra = {"fmd": prev.get("fmd") or []}
+    extra = {"fmd": prev.get("fmd") or [], "li": prev.get("li") or {}}
     if mode == "both":
-        extra.update(run_external(kb, comp, teams, players))
+        extra.update(run_external(kb, comp, teams, players, prev))
 
     data = {
         "v": 1,
@@ -461,6 +559,7 @@ def main() -> None:
         "players": sorted(players, key=lambda p: -p.get("mv", 0)),
         "market": market,
         "fmd": extra.get("fmd") or [],
+        "li": extra.get("li") or {},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8")

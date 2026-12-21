@@ -37,7 +37,15 @@ LI_BAYERN = """<html><body><script>var x='<a href="/fake_1/">x</a>';</script>
 <h3>Mittelfeldspieler</h3><a href="https://www.ligainsider.de/joshua-kimmich_5768/">Joshua Kimmich</a><a href="https://www.ligainsider.de/aleksandar-pavlovic_34001/">Aleksandar Pavlović</a>
 <h2>Voraussichtliche Aufstellung und Ergebnisse</h2></body></html>"""
 
+# Nach dem Spiel zeigt LigaInsider bis zur nächsten Prognose keine Aufstellung, Ausfälle und Kader aber schon.
+# Ulreich ist hier wieder fit, Kimmich weiter gesperrt.
+LI_BAYERN_NACH_SPIEL = (LI_BAYERN[:LI_BAYERN.index("<h1>Voraussichtliche Aufstellung</h1>")]
+                        + LI_BAYERN[LI_BAYERN.index("<h3>Dein Tipp:</h3>"):]).replace(
+    '<tr><td><a href="https://www.ligainsider.de/sven-ulreich_999/">Sven Ulreich</a></td><td>Muskuläre Probleme</td><td>01.12.2026</td></tr>', "")
+assert "Ulreich</a></td>" not in LI_BAYERN_NACH_SPIEL and "jonas-urbig" not in LI_BAYERN_NACH_SPIEL
+
 LI_BROKEN = "<html><body><h1>Wartungsarbeiten</h1></body></html>"
+BAYERN = LI_BAYERN  # Tests können hier LI_BAYERN_NACH_SPIEL einsetzen
 
 OLDB_MATCHES = json.dumps([
     {"group": {"groupOrderID": 13}, "team1": {"teamName": "FC Bayern München"}, "team2": {"teamName": "Borussia Dortmund"}, "matchIsFinished": True, "matchDateTimeUTC": "2026-12-12T17:30:00Z"},
@@ -68,7 +76,7 @@ def fake_get(url: str, timeout: int = 30) -> bytes:
     if "kicker" in url:
         return KICKER.encode()
     if "fc-bayern-muenchen" in url:
-        return LI_BAYERN.encode()
+        return BAYERN.encode()
     if "ligainsider" in url:
         return LI_BROKEN.encode()
     raise RuntimeError("Unerwartete URL im Test: " + url)

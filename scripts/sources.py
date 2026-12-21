@@ -257,14 +257,19 @@ def match_li_to_kb(li: dict, kb_players: list[dict]) -> dict[str, dict]:
     return out
 
 
-def fetch_ligainsider(kb_teams: dict[str, str], players: list[dict], delay: float = 2.0) -> tuple[dict, list[dict]]:
-    """Gibt (Status je Kickbase-Spieler, Vereins-News) zurück. Status: ls 1 = voraussichtliche Startelf,
-    0 = im Kader, -1 = fehlt (lr = Grund); lu = LigaInsider-Pfad des Spielers."""
+def fetch_ligainsider(kb_teams: dict[str, str], players: list[dict], delay: float = 2.0) -> tuple[dict, list[dict], dict]:
+    """Gibt (Status je Kickbase-Spieler, Vereins-News, Info) zurück. Status: ls 1 = voraussichtliche Startelf,
+    0 = im Kader, -1 = fehlt (lr = Grund), None = keine Aussage; lu = LigaInsider-Pfad des Spielers.
+    Info: "fetched" = Vereine, deren Seite geladen wurde, "lineup" = Vereins-ID -> Kickbase-IDs der
+    voraussichtlichen Startelf, nur für Vereine, bei denen LigaInsider gerade eine Aufstellung zeigt.
+    Nach dem Spiel eines Vereins zeigt LigaInsider bis zur nächsten Prognose keine an (in der Winterpause
+    wochenlang). Die zuletzt erkannte behält fetch_kickbase.apply_lineups."""
     by_team: dict[str, list[dict]] = {}
     for p in players:
         by_team.setdefault(p.get("t"), []).append(p)
     status: dict[str, dict] = {}
     news: list[dict] = []
+    info: dict = {"fetched": set(), "lineup": {}}
     ok = 0
     for tid, name in kb_teams.items():
         key = team_key(name)
@@ -278,6 +283,7 @@ def fetch_ligainsider(kb_teams: dict[str, str], players: list[dict], delay: floa
             time.sleep(delay)
             continue
         time.sleep(delay)
+        info["fetched"].add(tid)
         li = parse_ligainsider(html)
         team_players = by_team.get(tid, [])
         squad = match_li_to_kb(li["squad"] + li["start"] + li["absent"], team_players)
@@ -288,6 +294,8 @@ def fetch_ligainsider(kb_teams: dict[str, str], players: list[dict], delay: floa
         else:
             ok += 1
         lineup_ok = bool(start)
+        if lineup_ok:
+            info["lineup"][tid] = sorted(start)
         for pid, x in squad.items():  # ohne erkannte Aufstellung: nur Link, keine Aussage zur Startelf
             status[pid] = {"ls": 0 if lineup_ok else None, "lr": "", "lu": f"{x['slug']}_{x['lid']}"}
         for pid in start:
@@ -297,7 +305,7 @@ def fetch_ligainsider(kb_teams: dict[str, str], players: list[dict], delay: floa
         for item in li["news"][:8]:
             news.append({"t": item["t"], "u": item["u"], "d": iso(now()), "s": "LigaInsider", "tm": tid, "x": ""})
     print(f"LigaInsider: {ok} von {len(kb_teams)} Aufstellungen erkannt, {len(status)} Spieler zugeordnet, {len(news)} Vereins-News")
-    return status, news
+    return status, news, info
 
 
 # ---------------------------------------------------------------- News den Spielern zuordnen

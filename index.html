@@ -327,7 +327,7 @@ const SEED={set:{budget:200,top3:125,sA:20,sB:10,sC:3},
   {id:'garcia',name:'Aleix García',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1918,games:12,note:'',rank:null,altFor:'schick',order:6}]};
 let players=[],set={...DEF},edit=null,form={},pick=null;
 let lu={formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[]}};
-const KB={ok:false,players:[],by:new Map(),market:new Map(),teams:{},updated:null,mupd:null,fmd:[],loaded:0};
+const KB={ok:false,players:[],by:new Map(),market:new Map(),teams:{},updated:null,mupd:null,fmd:[],li:{},loaded:0};
 const ui={q:'',flt:'all',pos:'Alle',price:0,sort:'gt',hz:3,limit:60};
 
 function load(d){players=Array.isArray(d.players)?d.players.filter(p=>p&&p.id&&p.name):[];set={...DEF,...(d.set||{})};
@@ -358,7 +358,7 @@ function setKB(d){
   KB.players=(Array.isArray(d.players)?d.players:[]).filter(p=>p&&p.id!=null).map(p=>({...p,id:String(p.id)}));
   KB.by=new Map(KB.players.map(p=>[p.id,p]));
   KB.market=new Map((Array.isArray(d.market)?d.market:[]).filter(m=>m&&m.id!=null).map(m=>[String(m.id),m]));
-  KB.teams=d.teams&&typeof d.teams==='object'?d.teams:{};KB.updated=d.updated||null;KB.mupd=d.market_updated||null;KB.fmd=Array.isArray(d.fmd)?d.fmd:[];KB.ok=KB.players.length>0;
+  KB.teams=d.teams&&typeof d.teams==='object'?d.teams:{};KB.updated=d.updated||null;KB.mupd=d.market_updated||null;KB.fmd=Array.isArray(d.fmd)?d.fmd:[];KB.li=d.li&&typeof d.li==='object'?d.li:{};KB.ok=KB.players.length>0;
 }
 function findKB(p){
   const n=norm(p.name);let c=KB.players.filter(k=>norm(k.n)===n);if(c.length===1)return c[0];
@@ -444,6 +444,9 @@ function signals(k){const s=[],md=mdCount();
 const popTxt=k=>{const p=POP.get(k.id);return p==null?'–':p>=.95?'Top-Favorit':p>=.85?'Bekannt':p>=.7?'Mittelfeld':'Unter dem Radar'};
 const progTxt=k=>upcoming(k.t).map(f=>`${KB.teams[f.o]||'?'} (${f.h?'H':'A'})`).join(' · ');
 const progLvl=k=>{if(!upcoming(k.t).length)return null;const p=progF(k);return p>=1.05?['leicht','s-ok']:p<=.95?['schwer','s-bad']:['mittel','']};
+// Aufstellung vom letzten Spiel: LigaInsider zeigt nach dem Spiel bis zur nächsten Prognose keine, dann gilt die zuletzt erkannte
+function liOld(k){const l=KB.li[k.t],u=new Date(KB.updated);if(!l||!/^\d{4}-\d\d-\d\d$/.test(l.d||'')||isNaN(u))return'';
+  const ud=u.getFullYear()+'-'+String(u.getMonth()+1).padStart(2,'0')+'-'+String(u.getDate()).padStart(2,'0');return l.d<ud?l.d.slice(8)+'.'+l.d.slice(5,7)+'.':''}
 const liHtml=k=>!k?'':k.ls===1?'<span class="s-ok">Startelf</span>':k.ls===0?'Bank':k.ls===-1?`<span class="${isSusp(k.lr)?'s-warn':'s-bad'}">fehlt${k.lr?': '+esc(k.lr):''}</span>`:'';
 const ringOf=k=>{if(!k)return'';if(UNAV.has(k.st)||(k.ls===-1&&!isSusp(k.lr)))return' inj';if((k.st&&!(k.st===8||k.st===16||k.st===32))||((k.ls===-1||[8,16,32].includes(k.st))&&!nextBeforePlan(k.t)))return' dbt';return''};
 const mbCls=v=>v==null?'b':v>=75?'hi':v>=50?'mid':'b';
@@ -658,7 +661,7 @@ $('fMw').oninput=calc;
 
 function kbRows(k){
   const m=mkt(k.id),s=k.st?(ST[k.st]||['Nicht fit'])[0]+(k.sx?' – '+k.sx:''):'Fit',e=expPts(k),n=upcoming(k.t).length||ui.hz,pl=progLvl(k),fa=formAvg(k);
-  const li=k.ls===1?'Startelf':k.ls===0?'Bank / nicht in der Startelf':k.ls===-1?'fehlt'+(k.lr?' – '+k.lr:''):'keine Angabe';
+  const lo=liOld(k),li=k.ls===1?'Startelf':k.ls===0?'Bank / nicht in der Startelf':k.ls===-1?'fehlt'+(k.lr?' – '+k.lr:''):'keine Angabe';
   const form=(k.f||[]).length?(k.f.map(x=>x==null?'–':String(x)).join(' · ')+(fa!=null?`  (Ø ${Math.round(fa)})`:'')):'noch keine Daten';
   const sg=signals(k);
   const r=[['Geheimtipp-Score',GT.has(k.id)?GT.get(k.id)+' von 100':'noch nicht berechenbar'],['Signale',sg.length?sg.join(', '):'–'],
@@ -666,7 +669,7 @@ function kbRows(k){
     ['Moneyball-Score',MB.has(k.id)?MB.get(k.id)+' von 100':'noch nicht berechenbar'],
     ['Erwartet nächste '+(n===1?'Partie':n+' Partien'),e!=null?`${fmt(Math.round(e*n))} Pkt (${fmt(Math.round(e))} pro Spiel)`:'–'],
     ['Punkte pro Mio',ppm(k)!=null?fmt(Math.round(ppm(k))):'–'],
-    ['Startelf-Prognose',li],
+    ['Startelf-Prognose',lo&&(k.ls===1||k.ls===0)?li+' (letzte Prognose vom '+lo+')':li],
     ['Einsätze',k.g!=null?`${k.g} von ${mdCount()} Spieltagen`:'wird nachgeladen'],
     ['Form'+(KB.fmd.length?` (Sp. ${KB.fmd.slice(-(k.f||[]).length).join(', ')})`:''),form],
     ['Programm'+(pl?' – '+pl[0]:''),progTxt(k)||'–'],
