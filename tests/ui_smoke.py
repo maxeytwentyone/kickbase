@@ -210,6 +210,17 @@ def run(shots: str | None = None) -> list[str]:
                     page.click("#optApply")
                     assert page.locator("#pitch .sl.op").count() == 0, "Team auffüllen lässt Plätze frei"
                     assert kader() <= 15, "Team auffüllen sprengt den Kader"
+                    # Rückgängig-Leiste und Bearbeiten: einzeln entfernen, dann zurückholen
+                    assert page.is_visible("#undoBar") and "übernommen" in page.inner_text("#undoTxt")
+                    n1 = kader()
+                    page.click("#kEdit")
+                    assert page.locator("#kader [data-rm]").count() > 0 and page.is_visible("#kBulk")
+                    shot("4e-bearbeiten")
+                    page.locator("#kader [data-rm]").first.click()
+                    assert kader() == n1 - 1 and "entfernt" in page.inner_text("#undoTxt")
+                    page.click("#undoBtn")
+                    assert kader() == n1 and not page.is_visible("#undoBar")
+                    page.click("#kEdit")
                 else:
                     page.keyboard.press("Escape")
 
