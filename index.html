@@ -127,7 +127,7 @@ a.pk{color:inherit;text-decoration:none}
     <div class="fm" id="priceF"></div>
     <div class="seg" id="hzSeg"><button type="button" data-v="1">Nächstes Spiel</button><button type="button" data-v="3">3 Spiele</button><button type="button" data-v="5">5 Spiele</button></div>
   </div>
-  <div class="srt"><span id="plCount"></span><label>Sortieren: <select id="sort"><option value="gt">Geheimtipp-Score</option><option value="mb">Moneyball-Score</option><option value="exp">Erwartete Punkte</option><option value="ppm">Punkte pro Mio</option><option value="prog">Programm</option><option value="form">Form</option><option value="mv">Marktwert</option><option value="tr">Trend</option></select></label></div>
+  <div class="srt"><span id="plCount"></span><label>Sortieren: <select id="sort"><option value="gt">Geheimtipp-Score</option><option value="mb">Score</option><option value="exp">Erwartete Punkte</option><option value="ppm">Punkte pro Mio</option><option value="prog">Programm</option><option value="form">Form</option><option value="mv">Marktwert</option><option value="tr">Trend</option></select></label></div>
   <div id="plList"></div>
   <p class="ft" id="plInfo"></p>
 </section>
@@ -608,7 +608,7 @@ function renderPl(){
     const meta=[stHtml(k),liHtml(k),mkHtml(k.id),sg?`<span class="s-ok">${esc(sg)}</span>`:'',esc(POSN[k.pos]||''),esc(team(k)),k.ap?'Ø '+k.ap:'',ui.sort==='form'&&fa!=null?'Form '+Math.round(fa):'',pl?`<span class="${pl[1]}">Programm ${pl[0]}</span>`:''].filter(Boolean).join(' · ');
     return `<button class="row" data-kb="${esc(k.id)}">${(()=>{const sc=(ui.sort==='mb'?MB:GT).get(k.id);return `<span class="rk mb ${mbCls(sc)}">${sc??'–'}</span>`})()}<span><div class="nm">${esc(k.n||k.ln)}${(()=>{const p=planBy.get(k.id);return p?`<span class="ip">${inSq(p)?'Kader':p.wish?'Wunsch':'Im Plan'}</span>`:''})()}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
     +(L.length>shown.length?`<button class="addr" id="more">${L.length-shown.length} weitere anzeigen</button>`:''):`<div class="grp"><p class="empty">${ui.flt==='mkt'?'Gerade keine passenden Spieler auf eurem Transfermarkt.':'Keine Spieler gefunden.'}</p></div>`;
-  $('plInfo').textContent=`Stand: ${when(KB.updated)||'–'}. Kreis = ${ui.sort==='mb'?'Moneyball-Score (0–100): 60 % erwartete Punkte im Verhältnis zum Marktwert, 40 % erwartete Punkte absolut':'Geheimtipp-Score (0–100): 50 % erwartete Punkte pro realistischem Preis (Marktwert plus Konkurrenz-Aufschlag), 30 % wie viel besser unsere Prognose ist als Schnitt und Einsätze zeigen, 20 % wie wenig bekannt der Spieler ist'}. Erwartete Punkte = Saisonschnitt (70 %) und Form (30 %) × Startelf-Chance (LigaInsider, Einsätze) × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem ${PLAN_FROM.split('-').reverse().join('.')}. Spieler ohne erfasste Einsätze haben noch keinen Score.`;
+  $('plInfo').textContent=`Stand: ${when(KB.updated)||'–'}. Kreis = ${ui.sort==='mb'?'Score (0–100): 60 % erwartete Punkte im Verhältnis zum Marktwert, 40 % erwartete Punkte absolut':'Geheimtipp-Score (0–100): 50 % erwartete Punkte pro realistischem Preis (Marktwert plus Konkurrenz-Aufschlag), 30 % wie viel besser unsere Prognose ist als Schnitt und Einsätze zeigen, 20 % wie wenig bekannt der Spieler ist'}. Erwartete Punkte = Saisonschnitt (70 %) und Form (30 %) × Startelf-Chance (LigaInsider, Einsätze) × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem ${PLAN_FROM.split('-').reverse().join('.')}. Spieler ohne erfasste Einsätze haben noch keinen Score.`;
 }
 $('q').oninput=e=>{ui.q=e.target.value;ui.limit=60;renderPl()};
 $('sFlt').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.flt=b.dataset.v;ui.limit=60;renderPl()};
@@ -690,7 +690,7 @@ function renderPick(){
   $('plist').innerHTML=(pick.mode==='alt'&&cur?'<div class="grp" style="margin-top:12px"><button type="button" class="pi" data-none="1"><span class="rk b">–</span><span><div class="nm" style="color:var(--red)">Keinen Ersatz</div></span><span></span><span></span></button></div>':'')
     +(mine.length?`<div class="hd">Dein Kader</div><div class="grp">${mine.map(p=>rowP(p)).join('')}</div>`:'')
     +(watch.length?`<div class="hd">Wunschspieler und beobachtet</div><div class="grp">${watch.map(p=>rowP(p,'+')).join('')}</div>`:'')
-    +(KB.ok?`<div class="hd">Alle ${nm} · Kreis = Moneyball-Score</div>`+(allH?`<div class="grp">${allH}</div>`:'<div class="grp"><p class="empty">Keine Spieler gefunden.</p></div>'):'')
+    +(KB.ok?`<div class="hd">Alle ${nm} · Kreis = Score</div>`+(allH?`<div class="grp">${allH}</div>`:'<div class="grp"><p class="empty">Keine Spieler gefunden.</p></div>'):'')
     +(!mine.length&&!watch.length&&!KB.ok?'<div class="grp" style="margin-top:12px"><p class="empty">Noch kein passender Spieler im Plan</p></div>':'');
 }
 $('pq').oninput=renderPick;
@@ -737,7 +737,7 @@ function renderC(){const p=cp,k=K(p),own=isOwn(p),s=slotOf(p.id),e=own?null:altO
   for(const b of $('cSt').children)b.setAttribute('aria-pressed',(b.dataset.v==='own')===own);
   $('cPaidRow').hidden=!own;if(document.activeElement!==$('cPaid'))$('cPaid').value=dez(p.paid);
   const tp=ptsOf(p),ap=avgOf(p),mb=k?MB.get(k.id):null;
-  const T=[[own?fmt(paidOf(p)):mwOf(p)!=null?fmt(cost(p)):'–',own?'Mio bezahlt':'Mio Max-Gebot'],[tp!=null?fmt(tp):'–','Punkte'],[ap?fmt(Math.round(ap)):'–','Ø Punkte'],[mb??'–','Moneyball-Score',mbCls(mb)]];
+  const T=[[own?fmt(paidOf(p)):mwOf(p)!=null?fmt(cost(p)):'–',own?'Mio bezahlt':'Mio Max-Gebot'],[tp!=null?fmt(tp):'–','Punkte'],[ap?fmt(Math.round(ap)):'–','Ø Punkte'],[mb??'–','Score',mbCls(mb)]];
   $('cTiles').innerHTML=T.map(([v,l,c])=>`<div><b${c?` class="${c}"`:''}>${v}</b><span>${l}</span></div>`).join('');
   const h=[];
   if(k){if(k.st)h.push(stHtml(k)+(k.sx?' – '+esc(k.sx):''));
@@ -895,7 +895,7 @@ function kbRows(k){
   const sg=signals(k);
   const r=[['Geheimtipp-Score',GT.has(k.id)?GT.get(k.id)+' von 100':'noch nicht berechenbar'],['Signale',sg.length?sg.join(', '):'–'],
     ['Beliebtheit',popTxt(k)],['Realistischer Preis',`~${fmt(expPrice(k))} Mio (Marktwert + ${fmt(overpay(k))} Mio Konkurrenz)`],
-    ['Moneyball-Score',MB.has(k.id)?MB.get(k.id)+' von 100':'noch nicht berechenbar'],
+    ['Score',MB.has(k.id)?MB.get(k.id)+' von 100':'noch nicht berechenbar'],
     ['Erwartet nächste '+(n===1?'Partie':n+' Partien'),e!=null?`${fmt(Math.round(e*n))} Pkt (${fmt(Math.round(e))} pro Spiel)`:'–'],
     ['Punkte pro Mio',ppm(k)!=null?fmt(Math.round(ppm(k))):'–'],
     ['Startelf-Prognose',lo&&(k.ls===1||k.ls===0)?li+' (letzte Prognose vom '+lo+')':li],
