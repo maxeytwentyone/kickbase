@@ -56,6 +56,7 @@ def run(shots: str | None = None) -> list[str]:
                 page.wait_for_function("document.querySelectorAll('#wish .row').length>0", timeout=10000)
                 page.wait_for_function("/^\\d+ Spieler/.test(document.querySelector('#plCount').textContent)"
                                        " && document.querySelector('#plCount').textContent!=='0 Spieler'", timeout=15000)
+                assert page.is_visible("#today") and "Spieltag" in page.inner_text("#today"), "Heute-Karte fehlt"
                 shot("1-transfers")
 
                 # Wunschspieler: Stern an und aus. Wer im Kader ist, steht nicht unter „Beobachtet“.
@@ -92,6 +93,12 @@ def run(shots: str | None = None) -> list[str]:
                 assert rows > 0, "Spielerliste ist leer"
                 shot("2-spieler")
                 page.locator("#plList .row").first.click()
+                assert page.eval_on_selector("#cdlg", "d => d.open"), "Spielerblatt öffnet nicht"
+                assert page.locator("#cTiles div").count() == 4
+                info = page.inner_text("#cInfo")
+                assert "Marktwert" in info and "Nächste Gegner" in info, info
+                shot("3a-spielerblatt")
+                page.click("#cMore")
                 assert page.eval_on_selector("#dlg", "d => d.open"), "Spieler-Dialog öffnet nicht"
                 assert page.inner_text("#kbBox").strip(), "Spieler-Dialog ohne Kennzahlen"
                 shot("3-spieler-dialog")
@@ -124,12 +131,31 @@ def run(shots: str | None = None) -> list[str]:
                 assert page.inner_text("#luRest") == "192,5", "Restbudget nicht 200 − 7,5"
                 assert kader() == 4, "Gekaufter Spieler fehlt in der Kaderliste"
                 shot("4b-aufstellung")
+                assert "Check vor dem Spieltag" in page.inner_text("#mdChk")
                 page.locator("#pitch .sl.own").first.click()
                 assert page.eval_on_selector("#cdlg", "d => d.open"), "Spielerblatt öffnet nicht"
                 assert page.locator("#cTiles div").count() == 4, "Spielerblatt ohne die 4 Kennzahlen"
                 page.locator("#cSt button[data-v=plan]").click()
                 assert page.inner_text("#luRest") == "200", "Geplant zählt nicht gegen das Budget"
+                page.locator("#cSt button[data-v=own]").click()
+                assert page.inner_text("#luRest") == "192,5"
+
+                # Verkauf: Erlös 9 statt Kaufpreis 7,5 ergibt 201,5, der Eintrag steht im Budget-Dialog
+                page.click("#cAct [data-act=sell]")
+                page.fill("#cSold", "9")
+                assert "+1,5 Mio" in page.inner_text("#cSoldTxt"), page.inner_text("#cSoldTxt")
+                page.click("#cAct [data-act=sold]")
+                assert page.inner_text("#luRest") == "201,5", page.inner_text("#luRest")
+                assert kader() == 3, "Verkaufter Spieler steht noch im Kader"
                 page.keyboard.press("Escape")
+                page.goto(url + "index.html#plan")
+                assert page.inner_text("#rest") == "201,5"
+                page.click("#openSet")
+                assert page.locator("#slList .orow").count() == 1, "Verkauf fehlt im Budget-Dialog"
+                page.click("#slList [data-sx]")
+                assert page.locator("#slList .orow").count() == 0 and page.inner_text("#rest") == "200"
+                page.keyboard.press("Escape")
+                page.goto(url + "index.html#aufstellung")
 
                 # Verloren: der Ersatz rückt auf denselben Platz
                 page.click("#pitch .sl[data-id=kimmich]")
@@ -140,7 +166,7 @@ def run(shots: str | None = None) -> list[str]:
                 page.click("#cAct [data-act=lost]")
                 assert page.locator("#pitch .sl[data-id=pavlovic]").count() == 1, "Ersatz rückt nicht nach"
                 assert page.locator("#pitch .sl[data-id=kimmich]").count() == 0
-                assert "Kimmich" not in page.inner_text("#kader") and kader() == 4
+                assert "Kimmich" not in page.inner_text("#kader") and kader() == 3
 
                 # Ersatz entfernen und neu wählen, auf die Bank und wieder aufstellen
                 page.click("#pitch .sl[data-id=veerman]")
