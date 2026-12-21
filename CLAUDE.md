@@ -22,7 +22,7 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 | Datei | Inhalt |
 | --- | --- |
 | `index.html` | Die ganze App: HTML, CSS und JS in einer Datei, ohne Build und ohne Abhängigkeiten |
-| `sw.js` | Service Worker (network-first). Bei Änderungen an der App `CACHE` hochzählen, zurzeit `kickbase-v7` |
+| `sw.js` | Service Worker (network-first). Bei Änderungen an der App `CACHE` hochzählen, zurzeit `kickbase-v8` |
 | `manifest.webmanifest`, `icon-*.png`, `.nojekyll` | Home-Bildschirm-App und GitHub Pages |
 | `scripts/fetch_kickbase.py` | Täglicher Abruf, nur mit der Standardbibliothek. Die Kickbase-API ist inoffiziell, Community-Doku: https://github.com/kevinskyba/kickbase-api-doc |
 | `scripts/sources.py` | Quellen ohne Kickbase-Konto: OpenLigaDB (Spielplan, Tabelle), kicker-RSS und die LigaInsider-Vereinsseiten (voraussichtliche Aufstellung, Ausfälle, News, 2 s Pause pro Seite) |
@@ -41,6 +41,7 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 ### App (index.html)
 
 - **Tabs:** Transfers (`#plan`), Spieler (`#spieler`), Aufstellung (`#aufstellung`). Dialoge: `dlg` (Spieler, alle Details), `sdlg` (Budget & Backup), `pdlg` (Platz wählen: Suche, dann Geplant/Gekauft mit Kaufpreis), `cdlg` (Spielerblatt in der Aufstellung), `odlg` (Team auffüllen).
+- **Top-Ziele:** `rank` 1 bis `set.topN` (1–3, Standard 3, Auswahl „Anzahl“ im Transfers-Tab). Der Stern vor jeder Zeile im Transfers-Tab und im Spielerblatt schaltet das Top-Ziel an und aus (`toggleTop`). `normRanks` hält die Ränge lückenlos, wer über `topN` liegt, rutscht zu Preis-Leistung. Im Detaildialog fügt „Top-Ziel n“ den Spieler an dieser Stelle ein (`setRank`). Ein Plan B, dessen Ziel kein Top-Ziel mehr ist, steht mit „Plan B für …“ unter Preis-Leistung. Der Topf (`set.top3`, Name aus Kompatibilität) gilt für alle Top-Ziele.
 - **Startplan (`SEED`):** Top-Ziele 1–3 mit je einer Alternative. **Standardwerte (`DEF`):** Budget 200 Mio, 125 Mio für die Top 3, Konkurrenz-Aufschlag `ov` 25 Mio für Favoriten und `ovb` 5 % für unbekannte Spieler. In Max' Liga zahlen die Konkurrenten für Favoriten oft 15–30 Mio über Marktwert und kennen alle News. Er sucht deshalb massiv unterbewertete Spieler.
 - **Aufstellung (`renderLU`):** Hier passiert das meiste. Gekauft = Plan-Spieler mit `status` 'Gekauft' und `paid` (grün, Kaufpreis), geplant = jeder andere Status (blau gestrichelt, Max-Gebot `bid`). Restbudget = Budget − Summe der Kaufpreise aller gekauften Spieler (wie „Übrig“ im Transfers-Tab), „Danach übrig“ zieht die geplanten Spieler auf dem Feld ab. Leerer Platz → `pdlg`: dein Kader, darunter alle Spieler der Position nach Moneyball-Score. Neue Spieler landen als normale Plan-Spieler in `players`, ohne neues Speicherformat. Spieler antippen → `cdlg`: Preis, Punkte, Ø Punkte, Moneyball-Score, Fitness/Startelf, Umschalter Geplant/Gekauft. Gekaufte Spieler ohne Platz stehen unter „Gekauft, nicht aufgestellt“. Formation über `#luForm` (natives Auswahlfeld). „Team auffüllen“ lässt alle aufgestellten Spieler stehen (`fixedSet`).
 - **Startelf-Prognose:** Im Spielerdialog steht „letzte Prognose vom TT.MM.“, wenn die Aufstellung des Vereins älter ist als der Datenstand (`liOld`).

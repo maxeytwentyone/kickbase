@@ -58,6 +58,26 @@ def run(shots: str | None = None) -> list[str]:
                                        " && document.querySelector('#plCount').textContent!=='0 Spieler'", timeout=15000)
                 shot("1-transfers")
 
+                # Top-Ziele: Anzahl begrenzen, Sterne an und aus
+                tops = lambda: page.eval_on_selector_all("#tops .star.on", "s => s.map(b => b.dataset.star)")
+                assert tops() == ["kimmich", "veerman", "schick"], tops()
+                page.click("#topN button[data-v='2']")
+                assert tops() == ["kimmich", "veerman"], "Anzahl 2: Schick rutscht zu Preis-Leistung"
+                assert page.locator("#vals [data-star=schick]").count() == 1
+                assert "Plan B für Schick" in page.inner_text("#vals"), "Plan B von Schick bleibt sichtbar"
+                page.click("#vals [data-star=schick]")
+                assert "Schon 2 Top-Ziele" in page.inner_text("#topFt"), "Hinweis, wenn alle Plätze belegt sind"
+                page.click("#tops [data-star=kimmich]")
+                assert tops() == ["veerman"], "Stern weg: Veerman rückt auf Platz 1"
+                assert "Ein Platz frei" in page.inner_text("#tops")
+                page.click("#vals [data-star=schick]")
+                assert tops() == ["veerman", "schick"], tops()
+                assert page.inner_text("#potLbl") == "Topf für die Top 2"
+                shot("1b-top-ziele")
+                page.click("#topN button[data-v='3']")
+                page.click("#vals [data-star=kimmich]")
+                assert tops() == ["veerman", "schick", "kimmich"], tops()
+
                 # Budget & Backup öffnen und sichern
                 page.click("#openSet")
                 page.eval_on_selector("#sf", "f => f.requestSubmit()")
