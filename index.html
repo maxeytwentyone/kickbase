@@ -136,7 +136,7 @@ a.pk{color:inherit;text-decoration:none}
     <div class="fm" id="priceF"></div>
     <div class="seg" id="hzSeg"><button type="button" data-v="1">Nächstes Spiel</button><button type="button" data-v="3">3 Spiele</button><button type="button" data-v="5">5 Spiele</button></div>
   </div>
-  <div class="srt"><span id="plCount"></span><label>Sortieren: <select id="sort"><option value="gt">Geheimtipp-Score</option><option value="mb">Score</option><option value="exp">Erwartete Punkte</option><option value="ppm">Punkte pro Mio</option><option value="prog">Programm</option><option value="form">Form</option><option value="mv">Marktwert</option><option value="tr">Trend</option></select></label></div>
+  <div class="srt"><span id="plCount"></span><label>Sortieren: <select id="sort"><option value="gt">Geheimtipp-Score</option><option value="mb">Score</option><option value="ch">Einsatzchance</option><option value="exp">Erwartete Punkte</option><option value="ppm">Punkte pro Mio</option><option value="prog">Programm</option><option value="form">Form</option><option value="mv">Marktwert</option><option value="tr">Trend</option></select></label></div>
   <div id="plList"></div>
   <p class="ft" id="plInfo"></p>
 </section>
@@ -362,6 +362,7 @@ label.pk{cursor:pointer}
     <div id="pList">
       <label class="srch" for="pq"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg><input id="pq" type="search" placeholder="Name oder Verein" autocomplete="off" enterkeyhint="search"></label>
       <div class="seg" id="pPos" style="margin-top:10px" hidden></div>
+      <div class="seg" id="pSort" style="margin-top:10px"><button type="button" data-v="mb">Score</button><button type="button" data-v="ch">Einsatzchance</button><button type="button" data-v="cheap">Bis 1 Mio</button></div>
       <p class="err" id="pMsg" hidden></p>
       <div id="plist"></div>
       <button type="button" class="addr" id="newP" hidden>Spieler von Hand anlegen</button>
@@ -501,16 +502,35 @@ function progF(k){const u=upcoming(k.t);return u.length?u.reduce((s,f)=>s+mFac(f
 function formAvg(k){const v=(k.f||[]).filter(x=>x!=null);return v.length>=2?v.reduce((s,x)=>s+x,0)/v.length:null}
 const isSusp=t=>/sperre|gesperrt|rot|gelb/i.test(t||'');
 function rateOf(k){if(!k||k.g==null)return null;const sh=((k.ap||0)*k.g+60*3)/(k.g+3),fa=formAvg(k);return fa==null?sh:.7*sh+.3*fa}
+// Einsätze an den letzten Spieltagen (form.json): n von N
+function recentOf(k){const N=Math.min(5,KB.fmd.length);if(!N||!k)return null;return {n:(k.f||[]).filter(x=>x!=null).length,N}}
+const played=k=>!!k.ap||(k.f||[]).some(x=>x!=null);
 function availOf(k){
-  const base=k.g!=null?Math.min(1,k.g/mdCount()):.5;
+  // Grundwert: Anteil der Einsätze (Profil), sonst Schätzung; die letzten Spieltage zählen umso mehr, je mehr es sind
+  const r=recentOf(k),w=r?r.N/(r.N+3):0,rc=r?r.n/r.N:0,gs=k.g!=null?Math.min(1,k.g/mdCount()):played(k)?.15+.7*(POP.get(k.id)??.1):.05; // ohne Profil: Marktwert und Schnitt (POP) als Hinweis auf Stammspieler
+  const base=k.g!=null?Math.max(gs,(1-w)*gs+w*rc):(1-w)*gs+w*rc;
   if(k.ls===1)return UNAV.has(k.st)?.5:k.st===2?.85:.95;
-  if(k.ls===0)return .3+.3*base;
+  if(k.ls===0)return .1+.6*base;
   if(k.ls===-1)return isSusp(k.lr)?(nextBeforePlan(k.t)?base:base*.67):base*.4;
   if(UNAV.has(k.st))return 0;
   if(k.st===8||k.st===16||k.st===32)return nextBeforePlan(k.t)?base:base*.67;
   return base*({0:1,2:.8,4:.6}[k.st]??.8);
 }
 function expPts(k){const r=rateOf(k);return r==null?null:r*availOf(k)*progF(k)} // erwartete Punkte pro Spiel ab dem Reset
+// Für Team auffüllen: auch Spieler ohne Profil (meist die ganz billigen), Schnitt stark Richtung 60 geschrumpft
+function rateAny(k){const r=rateOf(k);if(r!=null)return r;const sh=((k.ap||0)+60*3)/4,fa=formAvg(k);return fa==null?sh:.7*sh+.3*fa}
+const expAny=k=>rateAny(k)*availOf(k)*progF(k);
+// Einsatzchance in Prozent (auf 5 gerundet) und warum
+const chanceOf=k=>k?Math.round(availOf(k)*20)*5:null;
+const chCls=c=>c==null?'b':c>=60?'hi':c>=30?'mid':'b';
+function chanceWhy(k){const r=recentOf(k),t=[];
+  if(k.ls===1)t.push('LigaInsider: Startelf');else if(k.ls===0)t.push('LigaInsider: nicht in der Startelf');
+  else if(k.ls===-1)t.push('LigaInsider: fehlt'+(k.lr?' ('+k.lr+')':''));
+  if(UNAV.has(k.st)&&k.ls!==-1)t.push((ST[k.st]||['Nicht fit'])[0]);
+  if(r)t.push(`zuletzt ${r.n} von ${r.N} Spieltag${r.N>1?'en':''} gespielt`);
+  t.push(k.g!=null?`${k.g} Einsätze in der Saison`:played(k)?'diese Saison schon gespielt':'noch kein Einsatz in der Saison');
+  return t.join(', ')}
+const chHtml=k=>{const c=chanceOf(k);return c==null?'':`<span class="${c>=60?'s-ok':c>=30?'s-warn':''}">Einsatz ~${c} %</span>`};
 function expN(k){const e=expPts(k);return e==null?null:e*(upcoming(k.t).length||ui.hz)}
 function ppm(k){const e=expN(k);return e==null||!(k.mv>0)?null:e/(k.mv/1e6)}
 let POP=new Map(),GT=new Map();
@@ -664,7 +684,7 @@ function render(){
 
 /* ---------- Spieler-Liste ---------- */
 $('posF').innerHTML=['Alle',...POS].map(p=>`<button type="button" data-p="${p}">${p}</button>`).join('');
-$('priceF').innerHTML=[[0,'Alle Preise'],[2,'bis 2 Mio'],[5,'bis 5 Mio'],[10,'bis 10 Mio'],[20,'bis 20 Mio']].map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');
+$('priceF').innerHTML=[[0,'Alle Preise'],[1,'bis 1 Mio'],[2,'bis 2 Mio'],[5,'bis 5 Mio'],[10,'bis 10 Mio'],[20,'bis 20 Mio']].map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');
 function renderPl(){
   for(const b of $('sFlt').children)b.setAttribute('aria-pressed',b.dataset.v===ui.flt);
   for(const b of $('posF').children)b.setAttribute('aria-pressed',b.dataset.p===ui.pos);
@@ -676,16 +696,16 @@ function renderPl(){
   const q=norm(ui.q),planBy=new Map(players.filter(p=>p.kb).map(p=>[String(p.kb),p]));
   let L=KB.players.filter(k=>(ui.flt!=='mkt'||mkt(k.id))&&(ui.pos==='Alle'||POSN[k.pos]===ui.pos)&&(!ui.price||k.mv<=ui.price*1e6)&&(!q||norm(k.n).includes(q)||norm(team(k)).includes(q)));
   const nz=v=>v??-1e9;
-  const S={gt:(a,b)=>nz(GT.get(b.id))-nz(GT.get(a.id))||(b.ap||0)-(a.ap||0),mb:(a,b)=>nz(MB.get(b.id))-nz(MB.get(a.id))||(b.ap||0)-(a.ap||0),exp:(a,b)=>nz(expN(b))-nz(expN(a)),ppm:(a,b)=>nz(ppm(b))-nz(ppm(a)),prog:(a,b)=>progF(b)-progF(a)||nz(MB.get(b.id))-nz(MB.get(a.id)),form:(a,b)=>nz(formAvg(b))-nz(formAvg(a)),mv:(a,b)=>b.mv-a.mv,tr:(a,b)=>(b.d||0)-(a.d||0)}[ui.sort]||((a,b)=>b.mv-a.mv);
+  const S={gt:(a,b)=>nz(GT.get(b.id))-nz(GT.get(a.id))||(b.ap||0)-(a.ap||0),mb:(a,b)=>nz(MB.get(b.id))-nz(MB.get(a.id))||(b.ap||0)-(a.ap||0),exp:(a,b)=>nz(expN(b))-nz(expN(a)),ppm:(a,b)=>nz(ppm(b))-nz(ppm(a)),prog:(a,b)=>progF(b)-progF(a)||nz(MB.get(b.id))-nz(MB.get(a.id)),form:(a,b)=>nz(formAvg(b))-nz(formAvg(a)),mv:(a,b)=>b.mv-a.mv,tr:(a,b)=>(b.d||0)-(a.d||0),ch:(a,b)=>chanceOf(b)-chanceOf(a)||(b.ap||0)-(a.ap||0)||a.mv-b.mv}[ui.sort]||((a,b)=>b.mv-a.mv);
   L.sort(S);
   $('plCount').textContent=`${L.length} Spieler`;
   const shown=L.slice(0,ui.limit);
   $('plList').innerHTML=shown.length?`<div class="grp">${shown.map(k=>{
     const pl=progLvl(k),fa=formAvg(k),sg=signals(k)[0];
-    const meta=[stHtml(k),liHtml(k),mkHtml(k.id),sg?`<span class="s-ok">${esc(sg)}</span>`:'',esc(POSN[k.pos]||''),esc(team(k)),k.ap?'Ø '+k.ap:'',ui.sort==='form'&&fa!=null?'Form '+Math.round(fa):'',pl?`<span class="${pl[1]}">Programm ${pl[0]}</span>`:''].filter(Boolean).join(' · ');
-    return `<button class="row" data-kb="${esc(k.id)}">${(()=>{const sc=(ui.sort==='mb'?MB:GT).get(k.id);return `<span class="rk mb ${mbCls(sc)}">${sc??'–'}</span>`})()}<span><div class="nm">${esc(k.n||k.ln)}${(()=>{const p=planBy.get(k.id);return p?`<span class="ip">${inSq(p)?'Kader':p.wish?'Wunsch':'Im Plan'}</span>`:''})()}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
+    const meta=[stHtml(k),liHtml(k),ui.sort==='ch'?chHtml(k):'',mkHtml(k.id),sg?`<span class="s-ok">${esc(sg)}</span>`:'',esc(POSN[k.pos]||''),esc(team(k)),k.ap?'Ø '+k.ap:'',ui.sort==='form'&&fa!=null?'Form '+Math.round(fa):'',pl?`<span class="${pl[1]}">Programm ${pl[0]}</span>`:''].filter(Boolean).join(' · ');
+    return `<button class="row" data-kb="${esc(k.id)}">${(()=>{if(ui.sort==='ch'){const c=chanceOf(k);return `<span class="rk mb ${chCls(c)}">${c}</span>`}const sc=(ui.sort==='mb'?MB:GT).get(k.id);return `<span class="rk mb ${mbCls(sc)}">${sc??'–'}</span>`})()}<span><div class="nm">${esc(k.n||k.ln)}${(()=>{const p=planBy.get(k.id);return p?`<span class="ip">${inSq(p)?'Kader':p.wish?'Wunsch':'Im Plan'}</span>`:''})()}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
     +(L.length>shown.length?`<button class="addr" id="more">${L.length-shown.length} weitere anzeigen</button>`:''):`<div class="grp"><p class="empty">${ui.flt==='mkt'?'Gerade keine passenden Spieler auf eurem Transfermarkt.':'Keine Spieler gefunden.'}</p></div>`;
-  $('plInfo').textContent=`Stand: ${when(KB.updated)||'–'}. Kreis = ${ui.sort==='mb'?'Score (0–100): 60 % erwartete Punkte im Verhältnis zum Marktwert, 40 % erwartete Punkte absolut':'Geheimtipp-Score (0–100): 50 % erwartete Punkte pro realistischem Preis (Marktwert plus Konkurrenz-Aufschlag), 30 % wie viel besser unsere Prognose ist als Schnitt und Einsätze zeigen, 20 % wie wenig bekannt der Spieler ist'}. Erwartete Punkte = Saisonschnitt (70 %) und Form (30 %) × Startelf-Chance (LigaInsider, Einsätze) × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem ${PLAN_FROM.split('-').reverse().join('.')}. Spieler ohne erfasste Einsätze haben noch keinen Score.`;
+  $('plInfo').textContent=`Stand: ${when(KB.updated)||'–'}. Kreis = ${ui.sort==='ch'?'Einsatzchance in Prozent, geschätzt aus der Startelf-Prognose von LigaInsider, den Einsätzen an den letzten Spieltagen und in der Saison sowie Verletzungen und Sperren. Spieler ohne Profil (meist die ganz billigen) bekommen eine grobere Schätzung':ui.sort==='mb'?'Score (0–100): 60 % erwartete Punkte im Verhältnis zum Marktwert, 40 % erwartete Punkte absolut':'Geheimtipp-Score (0–100): 50 % erwartete Punkte pro realistischem Preis (Marktwert plus Konkurrenz-Aufschlag), 30 % wie viel besser unsere Prognose ist als Schnitt und Einsätze zeigen, 20 % wie wenig bekannt der Spieler ist'}. Erwartete Punkte = Saisonschnitt (70 %) und Form (30 %) × Startelf-Chance (LigaInsider, Einsätze) × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem ${PLAN_FROM.split('-').reverse().join('.')}. Spieler ohne erfasste Einsätze haben noch keinen Score.`;
 }
 $('q').oninput=e=>{ui.q=e.target.value;ui.limit=60;renderPl()};
 $('sFlt').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.flt=b.dataset.v;ui.limit=60;renderPl()};
@@ -750,12 +770,13 @@ function place(id,s){dropFromLineup(id);
 let ps=null,psMode='plan';
 const pmsg=t=>{$('pMsg').textContent=t;$('pMsg').hidden=!t};
 $('pPos').innerHTML=['Alle',...POS].map(x=>`<button type="button" data-v="${x}">${x}</button>`).join('');
-function openPick(o){pick={...o,fpos:o.pos||'Alle'};
+function openPick(o){pick={...o,fpos:o.pos||'Alle',sort:pick?.sort||'mb',lim:30};
   $('pt').textContent=pick.mode==='alt'?'Ersatz für '+last(byId(pick.for)?.name||''):pick.mode==='bench'?'Zum Kader hinzufügen':byId(lu.slots[pick.pos]?.[pick.i])?pick.pos+' austauschen':pick.pos+' hinzufügen';
   $('pq').value='';$('pStep').hidden=true;$('pList').hidden=false;$('newP').hidden=KB.ok||pick.mode==='alt';$('pPos').hidden=pick.mode!=='bench';
   pmsg(pick.mode==='bench'&&sqFull()?FULL:'');renderPick();$('pdlg').showModal()}
 function renderPick(){
   for(const b of $('pPos').children)b.setAttribute('aria-pressed',b.dataset.v===pick.fpos);
+  for(const b of $('pSort').children)b.setAttribute('aria-pressed',b.dataset.v===pick.sort);
   const q=norm($('pq').value),fp=pick.fpos,okPos=x=>fp==='Alle'||x===fp,pl=placed(),hit=(...t)=>!q||t.some(x=>norm(x).includes(q));
   const cur=pick.mode==='slot'?lu.slots[pick.pos]?.[pick.i]:pick.mode==='alt'?altOf(byId(pick.for))?.id:null;
   const rowP=(p,ck)=>{const own=isOwn(p),sq=inSq(p),k=K(p);
@@ -764,19 +785,23 @@ function renderPick(){
   const mine=pick.mode==='slot'?squad().filter(p=>p.pos===pick.pos&&hit(p.name,clubOf(p))).sort((a,b)=>isOwn(b)-isOwn(a)||avgOf(b)-avgOf(a)):[];
   const watch=players.filter(p=>!inSq(p)&&p.status!=='Verloren'&&okPos(p.pos)&&hit(p.name,clubOf(p))).sort((a,b)=>!!b.wish-!!a.wish||avgOf(b)-avgOf(a));
   const inPlan=new Set(players.map(p=>String(p.kb||'')));
-  const all=KB.ok?KB.players.filter(k=>okPos(POSN[k.pos])&&k.st!==128&&!inPlan.has(k.id)&&hit(k.n,team(k))).sort((a,b)=>(MB.get(b.id)??-1)-(MB.get(a.id)??-1)||b.mv-a.mv):[];
-  const allH=all.slice(0,q?40:25).map(k=>{const sc=MB.get(k.id);return `<button type="button" class="pi" data-kb="${esc(k.id)}"><span class="rk mb ${mbCls(sc)}">${sc??'–'}</span><span><div class="nm">${esc(k.n||k.ln)}</div><div class="mt">${[fp==='Alle'?esc(POSN[k.pos]||''):'',esc(team(k)),k.ap?'Ø '+k.ap:'',stHtml(k),liHtml(k),mkHtml(k.id)].filter(Boolean).join(' · ')}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>MW</small></span><span class="ck">+</span></button>`}).join('');
+  const byCh=pick.sort!=='mb',cheap=pick.sort==='cheap',CH=new Map();const ch=k=>{if(!CH.has(k.id))CH.set(k.id,chanceOf(k));return CH.get(k.id)};
+  const all=KB.ok?KB.players.filter(k=>okPos(POSN[k.pos])&&k.st!==128&&!inPlan.has(k.id)&&hit(k.n,team(k))&&(!cheap||k.mv<=1e6))
+    .sort(byCh?(a,b)=>ch(b)-ch(a)||(b.ap||0)-(a.ap||0)||a.mv-b.mv:(a,b)=>(MB.get(b.id)??-1)-(MB.get(a.id)??-1)||ch(b)-ch(a)||b.mv-a.mv):[];
+  const allH=all.slice(0,pick.lim).map(k=>{const sc=byCh?ch(k):MB.get(k.id);return `<button type="button" class="pi" data-kb="${esc(k.id)}"><span class="rk mb ${byCh?chCls(sc):mbCls(sc)}">${sc??'–'}</span><span><div class="nm">${esc(k.n||k.ln)}</div><div class="mt">${[fp==='Alle'?esc(POSN[k.pos]||''):'',esc(team(k)),k.ap?'Ø '+k.ap:'',stHtml(k),liHtml(k),chHtml(k),mkHtml(k.id)].filter(Boolean).join(' · ')}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>MW</small></span><span class="ck">+</span></button>`}).join(''),
+    moreH=all.length>pick.lim?`<button type="button" class="addr" id="pMore">${all.length-pick.lim} weitere anzeigen</button>`:'';
   const nm=fp==='Alle'?'Spieler':{TW:'Torhüter',ABW:'Abwehrspieler',MF:'Mittelfeldspieler',ST:'Stürmer'}[fp];
   $('plist').innerHTML=(pick.mode==='alt'&&cur?'<div class="grp" style="margin-top:12px"><button type="button" class="pi" data-none="1"><span class="rk b">–</span><span><div class="nm" style="color:var(--red)">Keinen Ersatz</div></span><span></span><span></span></button></div>':'')
     +(mine.length?`<div class="hd">Dein Kader</div><div class="grp">${mine.map(p=>rowP(p)).join('')}</div>`:'')
     +(watch.length?`<div class="hd">Wunschspieler und beobachtet</div><div class="grp">${watch.map(p=>rowP(p,'+')).join('')}</div>`:'')
-    +(KB.ok?`<div class="hd">Alle ${nm} · Kreis = Score</div>`+(allH?`<div class="grp">${allH}</div>`:'<div class="grp"><p class="empty">Keine Spieler gefunden.</p></div>'):'')
+    +(KB.ok?`<div class="hd">${cheap?nm+' bis 1 Mio':'Alle '+nm} · Kreis = ${byCh?'Einsatzchance in %':'Score'}</div>`+(allH?`<div class="grp">${allH}</div>${moreH}`:'<div class="grp"><p class="empty">Keine Spieler gefunden.</p></div>'):'')
     +(!mine.length&&!watch.length&&!KB.ok?'<div class="grp" style="margin-top:12px"><p class="empty">Noch kein passender Spieler im Plan</p></div>':'');
 }
 $('pq').oninput=renderPick;
-$('pPos').onclick=e=>{const b=e.target.closest('button');if(!b||!pick)return;pick.fpos=b.dataset.v;renderPick()};
+$('pPos').onclick=e=>{const b=e.target.closest('button');if(!b||!pick)return;pick.fpos=b.dataset.v;pick.lim=30;renderPick()};
+$('pSort').onclick=e=>{const b=e.target.closest('button');if(!b||!pick)return;pick.sort=b.dataset.v;pick.lim=b.dataset.v==='cheap'?200:30;renderPick()};
 $('pf').onsubmit=e=>e.preventDefault();
-$('plist').onclick=e=>{const b=e.target.closest('.pi');if(!b||!pick)return;
+$('plist').onclick=e=>{if(e.target.id==='pMore'&&pick){pick.lim+=50;renderPick();return}const b=e.target.closest('.pi');if(!b||!pick)return;
   if(pick.mode==='alt'){const t=byId(pick.for);if(!t)return;clearAlt(t);
     if(!b.dataset.none){let p=b.dataset.id?byId(b.dataset.id):null;if(!p){const k=KB.by.get(b.dataset.kb);if(!k)return;p=newPlan(k);players.push(p)}p.altFor=t.id}
     save();$('pdlg').close();render();renderPl();openC(t);return}
@@ -838,7 +863,8 @@ function renderC(){const p=cp,k=ck||K(p),own=!!p&&isOwn(p),sq=inSq(p),s=p?slotOf
   $('cTiles').innerHTML=T.map(([v,l,c])=>`<div><b${c?` class="${c}"`:''}>${v}</b><span>${l}</span></div>`).join('');
   const h=[];
   if(alt&&!sq)h.push('Ersatz für '+esc(alt.name));
-  if(k){if(k.st)h.push(stHtml(k)+(k.sx?' – '+esc(k.sx):''));
+  if(k){h.push(`<span class="${(chanceOf(k)??0)>=60?'s-ok':(chanceOf(k)??0)>=30?'s-warn':''}">Einsatzchance ~${chanceOf(k)} %</span> (${esc(chanceWhy(k))})`);
+    if(k.st)h.push(stHtml(k)+(k.sx?' – '+esc(k.sx):''));
     const lo=liOld(k);if(k.ls===1)h.push('Voraussichtlich <span class="s-ok">Startelf</span>'+(lo?` (Prognose vom ${lo})`:''));
     else if(k.ls===0)h.push('Voraussichtlich Bank'+(lo?` (Prognose vom ${lo})`:''));
     else if(k.ls===-1)h.push(`<span class="${isSusp(k.lr)?'s-warn':'s-bad'}">Fehlt${k.lr?': '+esc(k.lr):''}</span>`);
@@ -901,7 +927,7 @@ function trendDay(k){if(!k)return 0;if(k.w!=null&&k.wd>=3)return k.w/k.wd;return
 function gainMio(k){if(!k||!k.mv)return 0;const g=trendDay(k)*7,cap=.25*k.mv;return Math.max(-cap,Math.min(cap,g))/1e6}
 const opt={auto:true,mkt:false,real:true,excl:new Set(),res:null};
 function fixedSet(){ // wer aufgestellt ist, bleibt; „Team auffüllen“ füllt nur die freien Plätze
-  return [...placed()].map(byId).filter(p=>POS.includes(p.pos)).map(p=>{const k=K(p);return {p,k,pos:p.pos,cost:cost(p),E:k?(expPts(k)??(k.ap||0)*.7):avgOf(p)}});
+  return [...placed()].map(byId).filter(p=>POS.includes(p.pos)).map(p=>{const k=K(p);return {p,k,pos:p.pos,cost:cost(p),E:k?expAny(k):avgOf(p)}});
 }
 function knap(items,K,B){
   const W=B+1,best=new Float64Array((K+1)*W).fill(-Infinity),keep=new Uint8Array(Math.max(1,items.length*(K+1)*W));
@@ -939,12 +965,12 @@ function solveOpt(){
   const need={TW:0,ABW:0,MF:0,ST:0};for(const f of forms){const c=counts(f);for(const k of POS)need[k]=Math.max(need[k],c[k]-fc[k])}
   const fxKb=new Set([...fx.map(f=>f.p),...bench].map(p=>String(p.kb||''))),sB=(set.sB??10)/100,dp={};
   for(const pos of POS){const items=[];
-    for(const p of bench){const k=K(p);if(p.pos!==pos||!k||opt.excl.has(k.id))continue;const E=expPts(k);if(E==null||E<=0)continue;
+    for(const p of bench){const k=K(p);if(p.pos!==pos||!k||opt.excl.has(k.id))continue;const E=expAny(k);if(!(E>0))continue;
       const g=gainMio(k);items.push({k,E,c:0,cu:0,m:false,g,v:E+2*g,own:p})}
     for(const k of KB.players){
       if(POSN[k.pos]!==pos||fxKb.has(k.id)||opt.excl.has(k.id))continue;
       const m=mkt(k.id);if(opt.mkt&&!m)continue;
-      const E=expPts(k);if(E==null||E<=0)continue;
+      const E=expAny(k);if(!(E>0))continue;
       const c=opt.real?Math.max(k.mv,m?m.prc:0)/1e6+overpay(k):Math.max(k.mv,m?m.prc:0)*(1+sB)/1e6,cu=Math.ceil(c/unit-1e-9);if(cu>B)continue;
       const g=gainMio(k);items.push({k,E,c,cu,m:!!m,g,v:E*(m?1.05:1)+2*g});
     }
@@ -964,7 +990,7 @@ function renderOpt(){
   $('optCur').textContent='Aktuelle ('+lu.formation+')';
   const r=opt.res;if(!r){$('optSum').innerHTML='<p class="busy">Berechne …</p>';$('optList').innerHTML='';return}
   $('optReset').hidden=!opt.excl.size;$('optReset').textContent=`Ausgeschlossene zurückholen (${opt.excl.size})`;
-  $('optNote').textContent=`Berücksichtigt nur Spieler mit bekannten Einsätzen (${r.known} von ${r.withAp}). Die Liste wächst jede Nacht. Erwartete Punkte = Saisonschnitt und Form × Startelf-Chance × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem Reset. Spieler vom Transfermarkt leicht bevorzugt. ${opt.real?`Preis = Marktwert + Konkurrenz-Aufschlag (bis ${fmt(set.ov??25)} Mio für Top-Favoriten, sonst ${fmt(set.ovb??5)} %), auch für deine geplanten Spieler.`:`Gebot = Marktwert + ${fmt(set.sB??10)} % (Prio B).`} Tendenz = Marktwertänderung der letzten Tage, keine Garantie.`;
+  $('optNote').textContent=`Berücksichtigt alle Spieler. Für ${r.known} von ${r.withAp} gibt es ein Profil mit Einsätzen, die übrigen (meist die ganz billigen) laufen mit einer groberen Schätzung. Erwartete Punkte = Saisonschnitt und Form × Einsatzchance × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem Reset. Spieler vom Transfermarkt leicht bevorzugt. ${opt.real?`Preis = Marktwert + Konkurrenz-Aufschlag (bis ${fmt(set.ov??25)} Mio für Top-Favoriten, sonst ${fmt(set.ovb??5)} %), auch für deine geplanten Spieler.`:`Gebot = Marktwert + ${fmt(set.sB??10)} % (Prio B).`} Tendenz = Marktwertänderung der letzten Tage, keine Garantie.`;
   if(r.err&&!r.best){$('optSum').innerHTML=`<p class="empty">${esc(r.err)}</p>`;$('optList').innerHTML='';$('optApply').disabled=true;return}
   $('optApply').disabled=!!r.over;
   const b=r.best,chosen=POS.flatMap(p=>b.pick[p]||[]),spend=chosen.reduce((s,i)=>s+i.c,0);
@@ -974,7 +1000,7 @@ function renderOpt(){
     <div><b>${fmt(r.R)}</b><span>Mio frei nach deinem Kader</span></div><div><b class="tr ${gain>=0?'up':'dn'}">${gain>=0?'+':'−'}${fmt(Math.abs(gain))}</b><span>Mio Tendenz pro Woche</span></div></div>`
     +(r.over?`<p class="err" style="margin:12px 0 0">Damit hättest du ${r.sq+r.newN} Spieler im Kader, erlaubt sind ${SQMAX}. Nimm erst Spieler aus dem Kader.</p>`:'');
   const fxRow=f=>`<div class="orow"><span class="rk cl ${isOwn(f.p)?'own':'pln'}"${avS(f.p)}>${esc(ini(f.p.name))}</span><span><div class="nm">${esc(f.p.name)}</div><div class="mt">${isOwn(f.p)?'gekauft':'geplant'}, aufgestellt${f.k?' · '+esc(team(f.k)):''}</div></span><span class="pz">${fmt(f.cost)}<small>${f.p.status==='Gekauft'?'bezahlt':opt.real?'Preis ~':'max'}</small></span><span></span></div>`;
-  const itRow=i=>`<div class="orow">${i.own?`<span class="rk cl ${isOwn(i.own)?'own':'pln'}"${avS(i.own)}>${esc(ini(i.own.name))}</span>`:`<span class="rk b ps">${esc(POSN[i.k.pos])}</span>`}<span><div class="nm">${esc(i.k.n||i.k.ln)}</div><div class="mt">${[i.own?'von der Bank':'',stHtml(i.k),i.m?mkHtml(i.k.id):'',esc(team(i.k)),'Ø '+i.k.ap,i.k.g+' Sp.',i.g?trHtml(i.g*1e6):''].filter(Boolean).join(' · ')}</div></span><span class="pz">${i.own?fmt(isOwn(i.own)?paidOf(i.own):cost(i.own)):fmt(i.c)}<small>${i.own?'im Kader':opt.real?'Preis ~':'Gebot bis'}</small></span><button type="button" class="xb" data-ex="${esc(i.k.id)}" aria-label="${esc(i.k.n||i.k.ln)} ausschließen">✕</button></div>`;
+  const itRow=i=>`<div class="orow">${i.own?`<span class="rk cl ${isOwn(i.own)?'own':'pln'}"${avS(i.own)}>${esc(ini(i.own.name))}</span>`:`<span class="rk b ps">${esc(POSN[i.k.pos])}</span>`}<span><div class="nm">${esc(i.k.n||i.k.ln)}</div><div class="mt">${[i.own?'von der Bank':'',stHtml(i.k),i.m?mkHtml(i.k.id):'',esc(team(i.k)),'Ø '+i.k.ap,i.k.g!=null?i.k.g+' Sp.':'',chHtml(i.k),i.g?trHtml(i.g*1e6):''].filter(Boolean).join(' · ')}</div></span><span class="pz">${i.own?fmt(isOwn(i.own)?paidOf(i.own):cost(i.own)):fmt(i.c)}<small>${i.own?'im Kader':opt.real?'Preis ~':'Gebot bis'}</small></span><button type="button" class="xb" data-ex="${esc(i.k.id)}" aria-label="${esc(i.k.n||i.k.ln)} ausschließen">✕</button></div>`;
   $('optList').innerHTML=POS.map(pos=>{const f=r.fx.filter(x=>x.pos===pos),it=(b.pick[pos]||[]).sort((x,y)=>y.E-x.E);if(!f.length&&!it.length)return'';
     return `<div class="hd">${POSL[pos]}</div><div class="grp">${f.map(fxRow).join('')}${it.map(itRow).join('')}</div>`}).join('');
 }

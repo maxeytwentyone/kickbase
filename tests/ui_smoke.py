@@ -123,6 +123,17 @@ def run(shots: str | None = None) -> list[str]:
                 page.locator("#pitch .sl.op").first.click()
                 assert page.eval_on_selector("#pdlg", "d => d.open"), "Platz-Auswahl öffnet nicht"
                 shot("4a-platz-waehlen")
+                # Bis 1 Mio: alle billigen Spieler der Position, nach Einsatzchance sortiert
+                page.click("#pSort button[data-v=cheap]")
+                cheap = page.locator("#plist .pi[data-kb]")
+                assert cheap.count() >= 10, f"nur {cheap.count()} billige Spieler"
+                prices = [float(x.split()[0].replace(",", ".")) for x in cheap.locator(".pz").all_inner_texts()]
+                assert max(prices) <= 1, prices
+                ch = [int(x) for x in cheap.locator(".rk").all_inner_texts()]
+                assert ch == sorted(ch, reverse=True), ch
+                assert "Einsatz ~" in cheap.first.inner_text()
+                shot("4a2-bis-1-mio")
+                page.click("#pSort button[data-v=mb]")
                 page.locator("#plist .pi[data-kb]").first.click()
                 page.locator("#psSt button[data-v=own]").click()
                 page.fill("#psPaid", "7,5")
