@@ -187,6 +187,22 @@ def test_tageslauf_nur_einmal():
         srv.shutdown()
 
 
+def test_profile_auch_fuer_billige():
+    """Profile: abwechselnd Stammkandidaten (Schnitt ab 40) und eingesetzte Spieler darunter, bei denen zuerst
+    die voraussichtliche Startelf und wer zuletzt gespielt hat. Nie eingesetzte (Schnitt 0) und Spieler
+    mit Profil, die seitdem nicht gespielt haben, kommen nicht dran."""
+    P = lambda i, **x: {"id": i, "st": 0, "mv": 500_000, "ap": 0, "g": None, **x}
+    players = [P("a1", ap=120, mv=8_000_000), P("a2", ap=90, mv=40_000_000), P("a3", ap=60, mv=3_000_000),
+               P("b1", ap=12), P("b2", ap=25, ls=1), P("b3", ap=30, f=[20]), P("b4", ap=-5, mv=2_000_000),
+               P("n1"), P("n2", ap=15, st=128),
+               P("d1", ap=100, g=10, dts="2099-01-01", apd=100)]
+    with fetch_module() as fk:
+        order = [p["id"] for p in fk.details_queue(players, 6)]
+        rest = [p["id"] for p in fk.details_queue(players, 50)]
+    assert order == ["a1", "b2", "a3", "b3", "a2", "b1"], order
+    assert rest == ["a1", "b2", "a3", "b3", "a2", "b1", "b4"], rest
+
+
 def test_sperre_ohne_github_actions():
     """Gegen das echte Kickbase darf das Skript nur in GitHub Actions laufen. Geprüft wird, dass es vorher abbricht."""
     def no_network(*a, **k):

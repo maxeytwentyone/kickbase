@@ -241,15 +241,31 @@ def needs_details(p: dict) -> bool:
     return (p.get("dts") or "") < stale_before and p.get("apd") != p.get("ap")
 
 
+def details_queue(players: list[dict], limit: int) -> list[dict]:
+    """Wessen Profil als Nächstes geladen wird, höchstens `limit`. Zwei Gruppen, abwechselnd, damit beide vorankommen:
+    Stammkandidaten (Schnitt ab 40): zuerst bezahlbare (bis 30 Mio) ohne Einsatzdaten, nach Punkteschnitt.
+    Ergänzungsspieler (unter 40, aber schon eingesetzt, meist die ganz billigen): für ihre Einsatzchance in der App,
+    zuerst voraussichtliche Startelf (LigaInsider), dann wer zuletzt gespielt hat, dann bis 1 Mio.
+    Sind alle erfasst, wird nur noch nachgeladen, wenn ein Spieler neu gespielt hat."""
+    live = [p for p in players if p.get("st") != 128 and needs_details(p)]
+    main = sorted((p for p in live if (p.get("ap") or 0) >= 40),
+                  key=lambda p: (p.get("mv", 0) > 30_000_000, p.get("g") is not None, -(p.get("ap") or 0)))
+    low = sorted((p for p in live if (p.get("ap") or 0) < 40 and (p.get("ap") or 0) != 0),
+                 key=lambda p: (p.get("g") is not None, p.get("ls") != 1, not p.get("f"),
+                                p.get("mv", 0) > 1_000_000, -(p.get("ap") or 0)))
+    todo: list[dict] = []
+    while len(todo) < limit and (main or low):
+        for q in (main, low):
+            if q and len(todo) < limit:
+                todo.append(q.pop(0))
+    return todo
+
+
 def fetch_details_backfill(kb: Kickbase, comp: str, players: list[dict], limit: int) -> None:
-    """Lädt pro Lauf höchstens `limit` Spielerprofile nach, nur für brauchbare Kandidaten (Schnitt ab 40):
-    zuerst bezahlbare Spieler (bis 30 Mio) ohne Einsatzdaten, nach Punkteschnitt. Sind alle erfasst,
-    wird nur noch nachgeladen, wenn ein Spieler neu gespielt hat."""
+    """Lädt pro Lauf höchstens `limit` Spielerprofile nach (Reihenfolge: details_queue)."""
     if limit <= 0:
         return
-    pool = [p for p in players if p.get("ap", 0) >= 40 and p.get("st") != 128 and needs_details(p)]
-    pool.sort(key=lambda p: (p.get("mv", 0) > 30_000_000, p.get("g") is not None, -p.get("ap", 0)))
-    todo = pool[:limit]
+    todo = details_queue(players, limit)
     failed = 0
     for p in todo:
         try:
@@ -258,9 +274,9 @@ def fetch_details_backfill(kb: Kickbase, comp: str, players: list[dict], limit: 
             if e.code == 429:
                 raise
             failed += 1
-    relevant = [p for p in players if p.get("ap", 0) >= 40 and p.get("st") != 128]
+    relevant = [p for p in players if (p.get("ap") or 0) != 0 and p.get("st") != 128]
     known = sum(1 for p in relevant if p.get("g") is not None)
-    print(f"Profile: {len(todo) - failed} nachgeladen, {known} von {len(relevant)} Kandidaten erfasst"
+    print(f"Profile: {len(todo) - failed} nachgeladen, {known} von {len(relevant)} eingesetzten Spielern erfasst"
           + (f", {failed} fehlgeschlagen" if failed else ""))
 
 

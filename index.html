@@ -912,7 +912,7 @@ function renderC(){const p=cp,k=ck||K(p),own=!!p&&isOwn(p),sq=inSq(p),s=p?slotOf
     else if(k.ls===-1)h.push(`<span class="${isSusp(k.lr)?'s-warn':'s-bad'}">Fehlt${k.lr?': '+esc(k.lr):''}</span>`);
     if(own){const g=gainOf(p);if(g!=null)h.push(`${sgH(g)} seit Kauf`);const w=sellWhy(p);if(w)h.push(`<span class="s-warn">Verkaufen? ${esc(w)}</span>`)}
     else if(k.mv&&POP.size)h.push(`Realistisch nötig ~${fmt(expPrice(k))} Mio`);
-    if(!MB.has(k.id)&&k.g==null&&!UNAV.has(k.st))h.push('Score folgt, sobald das Spielerprofil geladen ist')}
+    if(!MB.has(k.id)&&k.g==null&&!UNAV.has(k.st))h.push(k.ap?'Score folgt, sobald das Spielerprofil geladen ist':'Kein Score: noch kein Einsatz in der Saison')}
   $('cHint').innerHTML=h.join('. ')+(h.length?'.':'');
   $('cInfo').innerHTML=k?(k.mv?chartHtml(k):'')+oppHtml(k):'';
   const A=(act,txt,chev,r)=>`<button type="button" class="pk" data-act="${act}"><span>${txt}</span><span style="color:var(--mute);font-size:15px">${r||''}</span><span class="ck">${chev?'›':''}</span></button>`,c=v=>`<span style="color:var(--${v})">`;
