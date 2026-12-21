@@ -83,13 +83,29 @@ def run(shots: str | None = None) -> list[str]:
                 shot("3-spieler-dialog")
                 page.keyboard.press("Escape")
 
-                # Aufstellung: alle Formationen, Plan übernehmen, Team auffüllen
+                # Aufstellung: alle Formationen, einen Spieler als gekauft aufstellen, Spielerblatt, Plan übernehmen
                 page.goto(url + "index.html#aufstellung")
-                forms = page.locator("#forms button")
-                for i in range(forms.count()):
-                    forms.nth(i).click()
+                for f in page.eval_on_selector_all("#luForm option", "os => os.map(o => o.value)"):
+                    page.select_option("#luForm", f)
                     assert page.locator("#pitch .sl").count() == 11, "Formation ohne 11 Plätze"
-                forms.first.click()
+                page.select_option("#luForm", "4-4-2")
+                page.locator("#pitch .sl.op").first.click()
+                assert page.eval_on_selector("#pdlg", "d => d.open"), "Platz-Auswahl öffnet nicht"
+                shot("4a-platz-waehlen")
+                page.locator("#plist .pi[data-kb]").first.click()
+                page.locator("#psSt button[data-v=own]").click()
+                page.fill("#psPaid", "7,5")
+                page.click("#psAdd")
+                assert page.locator("#pitch .sl.own").count() == 1, "Gekaufter Spieler fehlt auf dem Feld"
+                assert page.inner_text("#luRest") == "192,5", "Restbudget nicht 200 − 7,5"
+                shot("4b-aufstellung")
+                page.locator("#pitch .sl.own").first.click()
+                assert page.eval_on_selector("#cdlg", "d => d.open"), "Spielerblatt öffnet nicht"
+                assert page.locator("#cTiles div").count() == 4, "Spielerblatt ohne die 4 Kennzahlen"
+                shot("4c-spielerblatt")
+                page.locator("#cSt button[data-v=plan]").click()
+                assert page.inner_text("#luRest") == "200", "Geplant zählt nicht gegen das Budget"
+                page.keyboard.press("Escape")
                 page.click("#autoBtn")
                 shot("4-aufstellung")
                 page.click("#optBtn")

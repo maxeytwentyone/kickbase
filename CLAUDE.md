@@ -22,7 +22,7 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 | Datei | Inhalt |
 | --- | --- |
 | `index.html` | Die ganze App: HTML, CSS und JS in einer Datei, ohne Build und ohne Abhängigkeiten |
-| `sw.js` | Service Worker (network-first). Bei Änderungen an der App `CACHE` hochzählen, zurzeit `kickbase-v6` |
+| `sw.js` | Service Worker (network-first). Bei Änderungen an der App `CACHE` hochzählen, zurzeit `kickbase-v7` |
 | `manifest.webmanifest`, `icon-*.png`, `.nojekyll` | Home-Bildschirm-App und GitHub Pages |
 | `scripts/fetch_kickbase.py` | Täglicher Abruf, nur mit der Standardbibliothek. Die Kickbase-API ist inoffiziell, Community-Doku: https://github.com/kevinskyba/kickbase-api-doc |
 | `scripts/sources.py` | Quellen ohne Kickbase-Konto: OpenLigaDB (Spielplan, Tabelle), kicker-RSS und die LigaInsider-Vereinsseiten (voraussichtliche Aufstellung, Ausfälle, News, 2 s Pause pro Seite) |
@@ -40,8 +40,9 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 
 ### App (index.html)
 
-- **Tabs:** Transfers (`#plan`), Spieler (`#spieler`), Aufstellung (`#aufstellung`). Dialoge: `dlg` (Spieler), `sdlg` (Budget & Backup), `pdlg` (Platz wählen), `odlg` (Team auffüllen).
+- **Tabs:** Transfers (`#plan`), Spieler (`#spieler`), Aufstellung (`#aufstellung`). Dialoge: `dlg` (Spieler, alle Details), `sdlg` (Budget & Backup), `pdlg` (Platz wählen: Suche, dann Geplant/Gekauft mit Kaufpreis), `cdlg` (Spielerblatt in der Aufstellung), `odlg` (Team auffüllen).
 - **Startplan (`SEED`):** Top-Ziele 1–3 mit je einer Alternative. **Standardwerte (`DEF`):** Budget 200 Mio, 125 Mio für die Top 3, Konkurrenz-Aufschlag `ov` 25 Mio für Favoriten und `ovb` 5 % für unbekannte Spieler. In Max' Liga zahlen die Konkurrenten für Favoriten oft 15–30 Mio über Marktwert und kennen alle News. Er sucht deshalb massiv unterbewertete Spieler.
+- **Aufstellung (`renderLU`):** Hier passiert das meiste. Gekauft = Plan-Spieler mit `status` 'Gekauft' und `paid` (grün, Kaufpreis), geplant = jeder andere Status (blau gestrichelt, Max-Gebot `bid`). Restbudget = Budget − Summe der Kaufpreise aller gekauften Spieler (wie „Übrig“ im Transfers-Tab), „Danach übrig“ zieht die geplanten Spieler auf dem Feld ab. Leerer Platz → `pdlg`: dein Kader, darunter alle Spieler der Position nach Moneyball-Score. Neue Spieler landen als normale Plan-Spieler in `players`, ohne neues Speicherformat. Spieler antippen → `cdlg`: Preis, Punkte, Ø Punkte, Moneyball-Score, Fitness/Startelf, Umschalter Geplant/Gekauft. Gekaufte Spieler ohne Platz stehen unter „Gekauft, nicht aufgestellt“. Formation über `#luForm` (natives Auswahlfeld). „Team auffüllen“ lässt alle aufgestellten Spieler stehen (`fixedSet`).
 - **Startelf-Prognose:** Im Spielerdialog steht „letzte Prognose vom TT.MM.“, wenn die Aufstellung des Vereins älter ist als der Datenstand (`liOld`).
 - **Bewertung (`calcMB`, `signals`):** Die erwarteten Punkte ergeben sich aus dem geschrumpften Schnitt, der Form, der Startelf-Chance (LigaInsider, Status) und dem Programm. Das Programm ist die Gegnerstärke aus OpenLigaDB für 1, 3 oder 5 Partien ab `PLAN_FROM` = 2026-12-21. Daraus berechnet die App Moneyball-Score, Beliebtheit, realistischen Preis (`overpay`, `expPrice`) und den Geheimtipp-Score, nach dem standardmäßig sortiert wird. Dazu kommen Signale wie „Neue Rolle“.
 - **Team auffüllen (`solveOpt`):** Rucksack-DP je Position, kombiniert über alle Formationen. Rechnet standardmäßig mit realistischen Preisen.
