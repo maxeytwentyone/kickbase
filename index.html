@@ -53,8 +53,9 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 14px;line-he
     <div class="bl">Übrig</div>
     <div class="bn"><span id="rest"></span> <small>von <span id="bud"></span> Mio</small></div>
     <div class="hr"></div>
-    <div class="pr"><span id="potLbl">Topf für die Top-Ziele</span><b id="potTxt"></b></div>
-    <div class="trk"><i id="potPaid" style="background:var(--green)"></i><i id="potPlan"></i></div>
+    <div class="pr"><span>Kader</span><b id="sqTxt"></b></div>
+    <div class="trk"><i id="sqPaid" style="background:var(--green)"></i><i id="sqPlan"></i></div>
+    <p class="kbn" id="planTxt"></p>
     <p class="kbn" id="realTop"></p>
     <p class="kbn" id="kbInfo"></p>
   </div>
@@ -85,22 +86,19 @@ a.pk{color:inherit;text-decoration:none}
 .empty{padding:22px 16px;text-align:center;color:var(--mute);font-size:15px;margin:0}
 .addr{width:100%;min-height:50px;background:var(--card);border:0;border-radius:12px;color:var(--blue);font-size:17px;margin-top:12px}
 .hdr{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--mute);margin:20px 4px 7px 16px}
-.hdn{display:flex;align-items:center;gap:8px}
-.seg.mini{width:120px}.seg.mini button{min-height:30px;font-size:14px}
 .rw{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;position:relative}
 .rw .row{grid-template-columns:minmax(0,1fr) auto auto;padding-left:4px}
 .rw+.rw::before{content:"";position:absolute;top:0;right:0;left:46px;border-top:1px solid var(--sep);transform:scaleY(.5);transform-origin:top;z-index:1}
 .star{align-self:stretch;min-height:44px;background:none;border:0;padding:0 0 0 12px;display:grid;place-items:center;color:var(--mute)}
 .si{position:relative;width:28px;height:28px;display:grid;place-items:center}
-.si i{position:absolute;inset:0;display:grid;place-items:center;padding-top:2px;font-style:normal;font-size:11px;font-weight:700;color:#fff}
 .star svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
 .star.on{color:var(--orange)}.star.on svg{fill:currentColor}
-.ft.warn{color:var(--red)}
 </style>
-  <div class="hdr"><span>Top-Ziele</span><span class="hdn">Anzahl<span class="seg mini" id="topN" role="group" aria-label="Anzahl Top-Ziele"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></span></span></div>
-  <div id="tops"></div>
-  <p class="ft" id="topFt"></p>
-  <div class="hd">Preis-Leistung</div>
+  <div id="mktSec" hidden><div class="hd">Jetzt auf dem Transfermarkt</div><div id="mktL"></div><p class="ft">Deine Wunsch- und geplanten Spieler, die gerade gelistet sind.</p></div>
+  <div class="hd">Wunschspieler</div>
+  <div id="wish"></div>
+  <p class="ft" id="wishFt"></p>
+  <div class="hd">Beobachtet</div>
   <div id="vals"></div>
   <button class="addr" id="addBtn">Spieler hinzufügen</button>
 </section>
@@ -161,6 +159,8 @@ a.pk{color:inherit;text-decoration:none}
 .sl.dbt .av{box-shadow:0 0 0 3px var(--orange)}
 .sn{font-size:13px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp{font-size:13px;color:var(--mute);margin-top:-2px}
+.kh{font-size:13px;color:var(--mute);margin:16px 16px 6px}
+.hdr .link{font-size:15px;min-height:36px}
 .btn{width:100%;min-height:50px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-size:17px;font-weight:600;margin-top:16px}
 </style>
 <section class="view" id="vLu" hidden>
@@ -174,9 +174,10 @@ a.pk{color:inherit;text-decoration:none}
   </div>
   <div class="grp pitch" id="pitch"></div>
   <p class="ft"><span id="luCnt"></span>. Grün = gekauft (Kaufpreis), blau gestrichelt = geplant (dein Max-Gebot). Ring rot = fällt aus, orange = fraglich.</p>
-  <div id="bench"></div>
+  <button class="addr" id="autoBtn" hidden>Freie Plätze mit der Bank füllen</button>
+  <div class="hdr"><span id="kCnt"></span><button type="button" class="link" id="kAdd">Hinzufügen</button></div>
+  <div id="kader"></div>
   <button class="btn" id="optBtn">Team auffüllen</button>
-  <button class="addr" id="autoBtn">Aus meinem Plan füllen</button>
 </section>
 
 <style>
@@ -240,6 +241,11 @@ label.pk{cursor:pointer}
 .tiles b.hi{color:var(--green)}.tiles b.mid{color:var(--orange)}
 .tiles span{font-size:13px;color:var(--mute)}
 .cm{font-size:15px;color:var(--mute);text-align:center;margin:0 0 14px}
+.f input.tg{-webkit-appearance:none;appearance:none;justify-self:end;width:51px;height:31px;min-height:31px;border-radius:16px;background:var(--fill);position:relative;cursor:pointer;transition:background .2s}
+.f input.tg::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px #00000026,0 3px 1px #0000000f;transition:transform .2s}
+.f input.tg:checked{background:var(--green)}
+.f input.tg:checked::after{transform:translateX(20px)}
+.f input.tg:disabled{opacity:.5}
 </style>
 <dialog id="dlg">
   <div class="gr"></div>
@@ -248,7 +254,9 @@ label.pk{cursor:pointer}
     <div class="grp">
       <div class="f"><label for="fName">Name</label><input id="fName" placeholder="Spielername" autocomplete="off"></div>
       <div class="f" id="clubRow"><label for="fClub">Verein</label><input id="fClub" placeholder="optional" autocomplete="off"></div>
-      <div class="f"><label for="fRank">Rolle</label><select id="fRank"></select></div>
+      <div class="f"><label for="fWish">Wunschspieler</label><input type="checkbox" class="tg" id="fWish"></div>
+      <div class="f"><label for="fSq">Im Kader</label><input type="checkbox" class="tg" id="fSq"></div>
+      <div class="f"><label for="fAlt">Ersatz für</label><select id="fAlt"></select></div>
     </div>
     <div class="hd">Status</div>
     <div class="seg" id="sStatus"></div>
@@ -282,7 +290,6 @@ label.pk{cursor:pointer}
     <div class="sh"><button type="button" class="link" data-close>Abbrechen</button><h2>Budget</h2><button class="link">Sichern</button></div>
     <div class="grp">
       <div class="f"><label for="sBud">Startbudget</label><input id="sBud" inputmode="decimal"></div>
-      <div class="f"><label for="sTop">Topf für Top-Ziele</label><input id="sTop" inputmode="decimal"></div>
     </div>
     <p class="ft">In Mio.</p>
     <div class="hd">Aufschlag aufs Gebot in %</div>
@@ -332,6 +339,8 @@ label.pk{cursor:pointer}
     <div class="sh"><button type="button" class="link" data-close>Abbrechen</button><h2 id="pt">Platz</h2><span></span></div>
     <div id="pList">
       <label class="srch" for="pq"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg><input id="pq" type="search" placeholder="Name oder Verein" autocomplete="off" enterkeyhint="search"></label>
+      <div class="seg" id="pPos" style="margin-top:10px" hidden></div>
+      <p class="err" id="pMsg" hidden></p>
       <div id="plist"></div>
       <button type="button" class="addr" id="newP" hidden>Spieler von Hand anlegen</button>
     </div>
@@ -356,12 +365,7 @@ label.pk{cursor:pointer}
     <div class="grp" id="cPaidRow" style="margin-top:12px"><div class="f"><label for="cPaid">Kaufpreis in Mio</label><input id="cPaid" inputmode="decimal" placeholder="–"></div></div>
     <div class="tiles" id="cTiles"></div>
     <p class="ft" id="cHint"></p>
-    <div class="grp" style="margin-top:20px">
-      <button type="button" class="pk" id="cTop"><span id="cTopTxt"></span><span></span><span></span></button>
-      <button type="button" class="pk" id="cSwap"><span style="color:var(--blue)">Austauschen</span><span></span><span class="ck">›</span></button>
-      <button type="button" class="pk" id="cIn"><span style="color:var(--blue)">Aufstellen</span><span></span><span class="ck">›</span></button>
-      <button type="button" class="pk" id="cOut"><span style="color:var(--red)">Aus der Aufstellung nehmen</span><span></span><span></span></button>
-    </div>
+    <div id="cAct"></div>
   </form>
 </dialog>
 
@@ -375,26 +379,31 @@ const STAT=['Beobachten','Geboten','Gekauft','Verloren'],POS=['TW','ABW','MF','S
 const POSN={1:'TW',2:'ABW',3:'MF',4:'ST'};
 const ST={1:['Verletzt','bad'],2:['Angeschlagen','warn'],4:['Aufbautraining','warn'],8:['Gesperrt (Rot)','warn'],16:['Gesperrt (Gelb-Rot)','warn'],32:['Gesperrt (Gelb)','warn'],128:['Nicht mehr in der Liga','bad'],256:['Abwesend','bad']};
 const UNAV=new Set([1,128,256]);
-const DEF={budget:200,top3:125,sA:20,sB:10,sC:3,ov:25,ovb:5};
+const DEF={budget:200,sA:20,sB:10,sC:3,ov:25,ovb:5};
+const SQMAX=15; // Kader: 11 auf dem Feld und 4 auf der Bank
 const FORMS=['4-4-2','4-2-4','3-4-3','4-3-3','5-3-2','3-5-2','5-4-1','4-5-1','3-6-1','5-2-3'];
 const CHEV='<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>';
 const KEY='kickbase-plan-v1',KBKEY='kickbase-data-v1',FXKEY='kickbase-fixtures-v1',NWKEY='kickbase-news-v1';
-const SEED={set:{budget:200,top3:125,sA:20,sB:10,sC:3},
+const SEED={set:{budget:200,sA:20,sB:10,sC:3},
  lu:{formation:'4-4-2',slots:{TW:[null],ABW:[null,null,null,null],MF:['kimmich','veerman',null,null],ST:['schick',null]}},
  players:[
-  {id:'kimmich',name:'Joshua Kimmich',club:'FC Bayern',pos:'MF',prio:'A',status:'Beobachten',mw:53.4,paid:null,pts:1950,games:10,note:'',rank:1,altFor:null,order:1},
-  {id:'veerman',name:'Joey Veerman',club:'BVB',pos:'MF',prio:'A',status:'Beobachten',mw:null,paid:null,pts:null,games:null,note:'',rank:2,altFor:null,order:2},
-  {id:'schick',name:'Patrik Schick',club:'Leverkusen',pos:'ST',prio:'A',status:'Beobachten',mw:35.4,paid:null,pts:2069,games:12,note:'',rank:3,altFor:null,order:3},
-  {id:'pavlovic',name:'Aleksandar Pavlović',club:'FC Bayern',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1938,games:11,note:'',rank:null,altFor:'kimmich',order:4},
-  {id:'maza',name:'Ibrahim Maza',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:null,games:null,note:'',rank:null,altFor:'veerman',order:5},
-  {id:'garcia',name:'Aleix García',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1918,games:12,note:'',rank:null,altFor:'schick',order:6}]};
+  {id:'kimmich',name:'Joshua Kimmich',club:'FC Bayern',pos:'MF',prio:'A',status:'Beobachten',mw:53.4,paid:null,pts:1950,games:10,note:'',wish:true,altFor:null,order:1},
+  {id:'veerman',name:'Joey Veerman',club:'BVB',pos:'MF',prio:'A',status:'Beobachten',mw:null,paid:null,pts:null,games:null,note:'',wish:true,altFor:null,order:2},
+  {id:'schick',name:'Patrik Schick',club:'Leverkusen',pos:'ST',prio:'A',status:'Beobachten',mw:35.4,paid:null,pts:2069,games:12,note:'',wish:true,altFor:null,order:3},
+  {id:'pavlovic',name:'Aleksandar Pavlović',club:'FC Bayern',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1938,games:11,note:'',altFor:'kimmich',order:4},
+  {id:'maza',name:'Ibrahim Maza',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:null,games:null,note:'',altFor:'veerman',order:5},
+  {id:'garcia',name:'Aleix García',club:'Leverkusen',pos:'MF',prio:'B',status:'Beobachten',mw:null,paid:null,pts:1918,games:12,note:'',altFor:'schick',order:6}]};
 let players=[],set={...DEF},edit=null,form={},pick=null;
 let lu={formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[]}};
 const KB={ok:false,players:[],by:new Map(),market:new Map(),teams:{},updated:null,mupd:null,fmd:[],li:{},loaded:0};
 const ui={q:'',flt:'all',pos:'Alle',price:0,sort:'gt',hz:3,limit:60};
 
 function load(d){players=Array.isArray(d.players)?d.players.filter(p=>p&&p.id&&p.name):[];set={...DEF,...(d.set||{})};
-  const l=d.lu||{};lu={formation:FORMS.includes(l.formation)?l.formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[],...(l.slots||{})}}}
+  const l=d.lu||{};lu={formation:FORMS.includes(l.formation)?l.formation:'4-4-2',slots:{TW:[],ABW:[],MF:[],ST:[],...(l.slots||{})}};
+  // Ältere Pläne: Top-Ziele werden Wunschspieler, wer auf dem Feld steht, gehört zum Kader
+  const on=new Set(Object.values(lu.slots).flat());
+  for(const p of players){if(p.wish===undefined)p.wish=p.rank>=1&&p.status!=='Gekauft';
+    if(on.has(p.id)&&p.status!=='Gekauft'){if(p.status==='Verloren')dropFromLineup(p.id);else p.sq=true}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,players,set,lu}));return true}catch(e){return false}}
 {let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}load(d||SEED);if(!d)save()}
 
@@ -516,59 +525,53 @@ const mbCls=v=>v==null?'b':v>=75?'hi':v>=50?'mid':'b';
 
 /* ---------- Plan ---------- */
 const bid=p=>{const mv=mwOf(p);return mv==null?null:mv*(1+(set['s'+(p.prio||'B')]??0)/100)};
-// Top-Ziele: rank 1 bis set.topN (1–3), immer lückenlos. Stern im Transfers-Tab und im Spielerblatt schaltet an und aus.
-const topN=()=>Math.min(3,Math.max(1,Math.round(+set.topN||3)));
-const isTop=p=>!!p&&p.rank>=1&&p.rank<=topN();
-const tops=()=>players.filter(isTop).sort((a,b)=>a.rank-b.rank);
-function normRanks(){const N=topN();players.filter(p=>p.rank>0).sort((a,b)=>a.rank-b.rank||(a.order||0)-(b.order||0)).forEach((p,i)=>{p.rank=i<N?i+1:null})}
-function setRank(p,r){const T=tops().filter(t=>t!==p);p.rank=null;if(r){T.splice(Math.min(r-1,T.length),0,p);p.altFor=null}
-  T.forEach((t,i)=>{t.rank=i+1});normRanks()}
-let topMsg='';
-function toggleTop(p){if(!p)return false;
-  if(isTop(p))setRank(p,null);
-  else if(tops().length>=topN()){const N=topN();topMsg=`Schon ${N===1?'ein Top-Ziel':N+' Top-Ziele'}. Nimm erst einen Stern weg oder erhöhe die Anzahl.`;render();clearTimeout(toggleTop.t);toggleTop.t=setTimeout(()=>{topMsg='';render()},6000);return false}
-  else setRank(p,99);
-  topMsg='';save();render();renderPl();return true}
+// Kader: gekauft oder geplant, höchstens SQMAX Spieler. Stern = Wunschspieler, ohne Rang und ohne Grenze.
+const isOwn=p=>p.status==='Gekauft';
+const inSq=p=>!!p&&(isOwn(p)||(!!p.sq&&p.status!=='Verloren'));
+const squad=()=>players.filter(inSq);
+const sqFull=()=>squad().length>=SQMAX;
+const FULL=`Dein Kader ist voll (${SQMAX} Spieler). Nimm erst einen raus: Spieler antippen, dann „Aus dem Kader nehmen“.`;
+const newId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const newPlan=(k,x)=>({id:newId(),name:k.n||k.ln,club:team(k),pos:POSN[k.pos]||'MF',prio:'B',status:'Beobachten',kb:k.id,mw:null,paid:null,pts:null,games:null,note:'',wish:false,altFor:null,order:Date.now(),...x});
+function toggleWish(p){if(!p)return;p.wish=!p.wish;save();render();renderPl()}
+function clearAlt(p){for(const x of players)if(x.altFor===p.id)x.altFor=null}
+// Verloren: Spieler raus aus dem Kader, sein Ersatz rückt auf denselben Platz
+function lose(p){const s=slotOf(p.id),e=altOf(p);p.status='Verloren';p.sq=false;dropFromLineup(p.id);
+  if(e){e.altFor=null;e.sq=true;if(s&&e.pos===s.pos&&!slotOf(e.id))lu.slots[s.pos][s.i]=e.id}
+  save();return e}
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.9l2.8 5.7 6.3.9-4.6 4.5 1.1 6.3L12 17.3l-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z"/></svg>';
-const altOf=t=>players.find(p=>p.altFor===t.id);
+const altOf=t=>t?players.find(p=>p.altFor===t.id&&p.status!=='Verloren'&&!isOwn(p)):null;
 const byId=id=>players.find(p=>p.id===id);
 const cost=p=>p.status==='Gekauft'?(p.paid??mwOf(p)??0):(bid(p)??mwOf(p)??0);
 
-function row(p,cls,lab,extra){
-  const b=bid(p),avg=avgOf(p),k=K(p),bought=p.status==='Gekauft';
-  const meta=[p.status!=='Beobachten'?`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`:'',stHtml(k),liHtml(k),k?mkHtml(k.id):'',esc(p.pos||''),avg?'Ø '+fmt(Math.round(avg)):'',k?trHtml(k.d):'',esc(clubOf(p))].filter(Boolean).join(' · ');
-  const pz=bought?`<span class="pz">${fmt(p.paid??mwOf(p))}<small>bezahlt</small></span>`:b!=null?(()=>{const ep=k&&k.mv?expPrice(k):null;return `<span class="pz">${fmt(b)}<small${ep!=null&&b<ep-.05?' class="s-warn"':''}>max · ${ep!=null?'nötig ~'+fmt(ep):'MW '+fmt(mwOf(p))}</small></span>`})():'<span class="pz no">MW fehlt</span>';
-  // Stern = Top-Ziel an/aus, mit Rang. Plan B steht als Text in der Zeile.
-  const on=isTop(p),orph=p.altFor&&!isTop(byId(p.altFor))?byId(p.altFor):null;
-  const pre=lab==='B'?(cls==='on'?'<span class="s-warn">Plan B rückt nach</span> · ':'Plan B · '):orph?'Plan B für '+esc(last(orph.name))+' · ':'';
-  return `<div class="rw${extra||''}"><button type="button" class="star${on?' on':''}" data-star="${esc(p.id)}" aria-pressed="${on}" aria-label="${on?'Top-Ziel '+p.rank+', antippen zum Entfernen':'Zum Top-Ziel machen'}"><span class="si">${STAR}${on?`<i>${p.rank}</i>`:''}</span></button><button class="row" data-id="${esc(p.id)}"><span><div class="nm">${esc(p.name)}</div><div class="mt">${pre}${meta}</div></span>${pz}${CHEV}</button></div>`;
+function row(p){
+  const b=bid(p),avg=avgOf(p),k=K(p),own=isOwn(p),alt=p.altFor?byId(p.altFor):null;
+  const stl=own?'<span class="st Gekauft">Gekauft</span>':inSq(p)?'<span class="st Geboten">Geplant</span>':p.status!=='Beobachten'?`<span class="st ${esc(p.status)}">${esc(p.status)}</span>`:'';
+  const meta=[k?mkHtml(k.id):'',stl,alt?'Ersatz für '+esc(last(alt.name)):'',stHtml(k),liHtml(k),esc(p.pos||''),avg?'Ø '+fmt(Math.round(avg)):'',k?trHtml(k.d):'',esc(clubOf(p))].filter(Boolean).join(' · ');
+  const pz=own?`<span class="pz">${fmt(p.paid??mwOf(p))}<small>bezahlt</small></span>`:b!=null?(()=>{const ep=k&&k.mv?expPrice(k):null;return `<span class="pz">${fmt(b)}<small${ep!=null&&b<ep-.05?' class="s-warn"':''}>max · ${ep!=null?'nötig ~'+fmt(ep):'MW '+fmt(mwOf(p))}</small></span>`})():'<span class="pz no">MW fehlt</span>';
+  return `<div class="rw"><button type="button" class="star${p.wish?' on':''}" data-star="${esc(p.id)}" aria-pressed="${!!p.wish}" aria-label="${p.wish?'Wunschspieler, antippen zum Entfernen':'Als Wunschspieler merken'}"><span class="si">${STAR}</span></button><button class="row" data-id="${esc(p.id)}"><span><div class="nm">${esc(p.name)}</div><div class="mt">${meta}</div></span>${pz}${CHEV}</button></div>`;
 }
+const byOrder=(a,b)=>(a.order||0)-(b.order||0);
 function render(){
-  normRanks();
-  const spent=players.filter(p=>p.status==='Gekauft').reduce((s,p)=>s+(p.paid??mwOf(p)??0),0);
-  $('rest').textContent=fmt(set.budget-spent);$('bud').textContent=fmt(set.budget);
-  let pPaid=0,pPlan=0;
-  for(const t of tops()){const a=altOf(t);
-    if(t.status==='Gekauft')pPaid+=t.paid??mwOf(t)??0;
-    else if(t.status==='Verloren'&&a){if(a.status==='Gekauft')pPaid+=a.paid??mwOf(a)??0;else pPlan+=bid(a)??0}
-    else pPlan+=bid(t)??0}
-  const N=topN();$('potLbl').textContent=N===1?'Topf für das Top-Ziel':`Topf für die Top ${N}`;
-  for(const b of $('topN').children)b.setAttribute('aria-pressed',+b.dataset.v===N);
-  const tot=pPaid+pPlan,cap=Math.max(set.top3,tot)||1,over=tot>set.top3;
-  $('potTxt').textContent=`${fmt(tot)} / ${fmt(set.top3)} Mio`;$('potTxt').style.color=over?'var(--red)':'';
-  $('potPaid').style.width=pPaid/cap*100+'%';$('potPlan').style.width=pPlan/cap*100+'%';$('potPlan').style.background=over?'var(--red)':'var(--blue)';
-  {let rt=0,ok=false;for(const t of tops()){const a=altOf(t),p=t.status==='Verloren'&&a?a:t;if(p.status==='Verloren')continue;const k=K(p);if(p.status==='Gekauft')rt+=p.paid??mwOf(p)??0;else if(k&&k.mv){rt+=Math.max(bid(p)??0,expPrice(k));ok=true}else rt+=bid(p)??0}
-   $('realTop').textContent=ok&&POP.size?`Realistisch mit Konkurrenz-Aufschlag: ~${fmt(rt)} Mio für ${N===1?'das Top-Ziel':'die Top '+N}`:''}
+  const S=squad(),own=S.filter(isOwn),plan=S.filter(p=>!isOwn(p));
+  const spent=own.reduce((s,p)=>s+paidOf(p),0),planned=plan.reduce((s,p)=>s+cost(p),0),rest=set.budget-spent,after=rest-planned,cap=Math.max(set.budget,spent+planned)||1;
+  $('rest').textContent=fmt(rest);$('rest').style.color=rest<0?'var(--red)':'';$('bud').textContent=fmt(set.budget);
+  $('sqTxt').textContent=`${S.length} von ${SQMAX}`;$('sqTxt').style.color=S.length>SQMAX?'var(--red)':'';
+  $('sqPaid').style.width=spent/cap*100+'%';$('sqPlan').style.width=planned/cap*100+'%';$('sqPlan').style.background=after<0?'var(--red)':'var(--blue)';
+  $('planTxt').innerHTML=!S.length?'Noch niemand im Kader. Stell ihn in der Aufstellung zusammen.'
+    :`${own.length} gekauft, ${plan.length} geplant`+(plan.length?` für bis zu ${fmt(planned)} Mio. Danach übrig: <b style="color:${after<0?'var(--red)':'var(--ink)'}">${fmt(after)} Mio</b>`:'')+'.';
+  {let rt=0,ok=false;for(const p of plan){const k=K(p);if(k&&k.mv){rt+=Math.max(bid(p)??0,expPrice(k));ok=true}else rt+=bid(p)??0}
+   $('realTop').textContent=ok&&POP.size?`Realistisch mit Konkurrenz-Aufschlag: ~${fmt(rt)} Mio für die geplanten Spieler.`:''}
   $('kbInfo').textContent=KB.ok?`Kickbase-Marktwerte: Stand ${when(KB.updated)}`:'Noch keine Kickbase-Daten. Werte kommen, sobald der Login eingerichtet ist.';
-  const T=tops();
-  const free=N-T.length;
-  $('tops').innerHTML=T.map(t=>{const a=altOf(t),live=t.status==='Verloren';
-    return `<div class="grp">${row(t,'',t.rank)}${a?row(a,live?'on':'b','B',' sub2'):''}</div>`}).join('')
-    +(free>0?`<div class="grp"><p class="empty">${free===1?'Ein Platz':free+' Plätze'} frei. Tipp unten bei einem Spieler auf den Stern.</p></div>`:'');
-  $('topFt').textContent=topMsg||'Stern antippen = Top-Ziel an oder aus. In dieser Reihenfolge holen. Wird ein Ziel verloren, rückt Plan B nach.';
-  $('topFt').classList.toggle('warn',!!topMsg);
-  const V=players.filter(p=>!isTop(p)&&!(p.altFor&&isTop(byId(p.altFor)))).sort((a,b)=>(a.order||0)-(b.order||0));
-  $('vals').innerHTML=V.length?`<div class="grp">${V.map(p=>row(p,'b ps',esc(p.pos||'–'))).join('')}</div>`:'<div class="grp"><p class="empty">Noch keine Spieler</p></div>';
+  // Oben: Wunsch- und geplante Spieler, die gerade auf dem Transfermarkt stehen, die zuerst ablaufenden zuerst
+  const mOf=p=>{const k=K(p);return k?mkt(k.id):null},ex=p=>Date.parse(mOf(p).exp)||9e15;
+  const M=players.filter(p=>!isOwn(p)&&p.status!=='Verloren'&&(p.wish||inSq(p))&&mOf(p)).sort((a,b)=>ex(a)-ex(b));
+  $('mktSec').hidden=!M.length;$('mktL').innerHTML=M.length?`<div class="grp">${M.map(p=>row(p)).join('')}</div>`:'';
+  const W=players.filter(p=>p.wish&&!isOwn(p)&&!M.includes(p)).sort(byOrder);
+  $('wish').innerHTML=W.length?`<div class="grp">${W.map(p=>row(p)).join('')}</div>`:'<div class="grp"><p class="empty">Noch keine Wunschspieler. Tipp bei einem Spieler auf den Stern.</p></div>';
+  $('wishFt').textContent=KB.market.size?'Stern = Wunschspieler. Steht einer auf dem Transfermarkt, erscheint er ganz oben.':'Stern = Wunschspieler. Sobald Marktdaten aus deiner Liga da sind, erscheinen Wunschspieler auf dem Transfermarkt ganz oben.';
+  const V=players.filter(p=>!p.wish&&!inSq(p)).sort(byOrder);
+  $('vals').innerHTML=V.length?`<div class="grp">${V.map(p=>row(p)).join('')}</div>`:'<div class="grp"><p class="empty">Keine weiteren Spieler. Gekaufte und geplante stehen in der Aufstellung.</p></div>';
   renderLU();
 }
 
@@ -583,7 +586,7 @@ function renderPl(){
   const mc=KB.players.filter(k=>mkt(k.id)).length;
   $('mktBtn').textContent=mc?`Transfermarkt (${mc})`:'Transfermarkt';
   if(!KB.ok){$('plList').innerHTML='<div class="grp"><p class="empty">Noch keine Kickbase-Daten. Sobald der Login bei GitHub eingerichtet ist und das Skript einmal gelaufen ist, erscheinen hier alle Bundesliga-Spieler.</p></div>';$('plCount').textContent='';$('plInfo').textContent='';return}
-  const q=norm(ui.q),inPlan=new Set(players.map(p=>String(p.kb||'')));
+  const q=norm(ui.q),planBy=new Map(players.filter(p=>p.kb).map(p=>[String(p.kb),p]));
   let L=KB.players.filter(k=>(ui.flt!=='mkt'||mkt(k.id))&&(ui.pos==='Alle'||POSN[k.pos]===ui.pos)&&(!ui.price||k.mv<=ui.price*1e6)&&(!q||norm(k.n).includes(q)||norm(team(k)).includes(q)));
   const nz=v=>v??-1e9;
   const S={gt:(a,b)=>nz(GT.get(b.id))-nz(GT.get(a.id))||(b.ap||0)-(a.ap||0),mb:(a,b)=>nz(MB.get(b.id))-nz(MB.get(a.id))||(b.ap||0)-(a.ap||0),exp:(a,b)=>nz(expN(b))-nz(expN(a)),ppm:(a,b)=>nz(ppm(b))-nz(ppm(a)),prog:(a,b)=>progF(b)-progF(a)||nz(MB.get(b.id))-nz(MB.get(a.id)),form:(a,b)=>nz(formAvg(b))-nz(formAvg(a)),mv:(a,b)=>b.mv-a.mv,tr:(a,b)=>(b.d||0)-(a.d||0)}[ui.sort]||((a,b)=>b.mv-a.mv);
@@ -593,7 +596,7 @@ function renderPl(){
   $('plList').innerHTML=shown.length?`<div class="grp">${shown.map(k=>{
     const pl=progLvl(k),fa=formAvg(k),sg=signals(k)[0];
     const meta=[stHtml(k),liHtml(k),mkHtml(k.id),sg?`<span class="s-ok">${esc(sg)}</span>`:'',esc(POSN[k.pos]||''),esc(team(k)),k.ap?'Ø '+k.ap:'',ui.sort==='form'&&fa!=null?'Form '+Math.round(fa):'',pl?`<span class="${pl[1]}">Programm ${pl[0]}</span>`:''].filter(Boolean).join(' · ');
-    return `<button class="row" data-kb="${esc(k.id)}">${(()=>{const sc=(ui.sort==='mb'?MB:GT).get(k.id);return `<span class="rk mb ${mbCls(sc)}">${sc??'–'}</span>`})()}<span><div class="nm">${esc(k.n||k.ln)}${inPlan.has(k.id)?'<span class="ip">Im Plan</span>':''}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
+    return `<button class="row" data-kb="${esc(k.id)}">${(()=>{const sc=(ui.sort==='mb'?MB:GT).get(k.id);return `<span class="rk mb ${mbCls(sc)}">${sc??'–'}</span>`})()}<span><div class="nm">${esc(k.n||k.ln)}${(()=>{const p=planBy.get(k.id);return p?`<span class="ip">${inSq(p)?'Kader':p.wish?'Wunsch':'Im Plan'}</span>`:''})()}</div><div class="mt">${meta}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>${k.d?trHtml(k.d):'Mio'}</small></span>${CHEV}</button>`}).join('')}</div>`
     +(L.length>shown.length?`<button class="addr" id="more">${L.length-shown.length} weitere anzeigen</button>`:''):`<div class="grp"><p class="empty">${ui.flt==='mkt'?'Gerade keine passenden Spieler auf eurem Transfermarkt.':'Keine Spieler gefunden.'}</p></div>`;
   $('plInfo').textContent=`Stand: ${when(KB.updated)||'–'}. Kreis = ${ui.sort==='mb'?'Moneyball-Score (0–100): 60 % erwartete Punkte im Verhältnis zum Marktwert, 40 % erwartete Punkte absolut':'Geheimtipp-Score (0–100): 50 % erwartete Punkte pro realistischem Preis (Marktwert plus Konkurrenz-Aufschlag), 30 % wie viel besser unsere Prognose ist als Schnitt und Einsätze zeigen, 20 % wie wenig bekannt der Spieler ist'}. Erwartete Punkte = Saisonschnitt (70 %) und Form (30 %) × Startelf-Chance (LigaInsider, Einsätze) × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem ${PLAN_FROM.split('-').reverse().join('.')}. Spieler ohne erfasste Einsätze haben noch keinen Score.`;
 }
@@ -604,87 +607,123 @@ $('priceF').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.price
 $('hzSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ui.hz=+b.dataset.v;calcMB();render();renderPl()};
 $('sort').onchange=e=>{ui.sort=e.target.value;renderPl()};
 $('plList').addEventListener('click',e=>{if(e.target.id==='more'){ui.limit+=60;renderPl()}});
-$('topN').onclick=e=>{const b=e.target.closest('button');if(!b)return;set.topN=+b.dataset.v;topMsg='';normRanks();save();render();renderPl()};
 $('reload').onclick=()=>{$('reload').textContent='Lädt …';loadKB().finally(()=>{$('reload').textContent='Neu laden'})};
 
 /* ---------- Aufstellung ---------- */
 const counts=f=>{const[a,m,s]=f.split('-').map(Number);return{TW:1,ABW:a,MF:m,ST:s}};
-const isOwn=p=>p.status==='Gekauft';
 const paidOf=p=>p.paid??mwOf(p)??0;
 const dez=v=>v==null?'':String(v).replace('.',','); // Eingabefelder mit Komma
-const placed=()=>new Set(Object.values(lu.slots).flat().filter(id=>byId(id)));
+const placed=()=>{const c=counts(lu.formation);return new Set(POS.flatMap(k=>(lu.slots[k]||[]).slice(0,c[k])).filter(id=>byId(id)))};
+const slotOf=id=>{const c=counts(lu.formation);for(const k of POS){const i=(lu.slots[k]||[]).indexOf(id);if(i>=0&&i<c[k])return{pos:k,i}}return null};
+const KADL={TW:'Torhüter',ABW:'Abwehr',MF:'Mittelfeld',ST:'Sturm'};
+const benchPool=pos=>{const pl=placed();return squad().filter(p=>p.pos===pos&&!pl.has(p.id)&&!UNAV.has(K(p)?.st)).sort((a,b)=>isOwn(b)-isOwn(a)||avgOf(b)-avgOf(a))};
+const freeIdx=pos=>{const c=counts(lu.formation),a=lu.slots[pos]||[];return Array.from({length:c[pos]||0},(_,j)=>j).filter(j=>!byId(a[j]))};
 function renderLU(){
   $('luForm').innerHTML=FORMS.map(f=>`<option value="${f}"${f===lu.formation?' selected':''}>${f}</option>`).join('');
   $('luFormTxt').textContent=lu.formation;
-  const c=counts(lu.formation);let nOwn=0,nPlan=0,open=0,planned=0;
+  const c=counts(lu.formation);let nOn=0;
   $('pitch').innerHTML=['ST','MF','ABW','TW'].map(pos=>`<div class="pl">${Array.from({length:c[pos]},(_,i)=>{const p=byId(lu.slots[pos]?.[i]);
-    if(!p){open++;return `<button type="button" class="sl op" data-pos="${pos}" data-i="${i}" aria-label="${pos} hinzufügen"><span class="av">+</span><span class="sn">${pos}</span></button>`}
-    const own=isOwn(p);if(own)nOwn++;else{nPlan++;planned+=cost(p)}
+    if(!p)return `<button type="button" class="sl op" data-pos="${pos}" data-i="${i}" aria-label="${pos} hinzufügen"><span class="av">+</span><span class="sn">${pos}</span></button>`;
+    const own=isOwn(p);nOn++;
     const price=own?fmt(paidOf(p)):mwOf(p)!=null?'max '+fmt(cost(p)):'MW fehlt';
     return `<button type="button" class="sl ${own?'own':'plan'}${ringOf(K(p))}" data-pos="${pos}" data-i="${i}" data-id="${esc(p.id)}"><span class="av">${esc(ini(p.name))}</span><span class="sn">${esc(last(p.name))}</span><span class="sp">${price}</span></button>`}).join('')}</div>`).join('');
-  const spent=players.filter(isOwn).reduce((s,p)=>s+paidOf(p),0),rest=set.budget-spent,after=rest-planned,cap=Math.max(set.budget,spent+planned)||1;
+  const S=squad(),plan=S.filter(p=>!isOwn(p));
+  const spent=S.filter(isOwn).reduce((s,p)=>s+paidOf(p),0),planned=plan.reduce((s,p)=>s+cost(p),0),rest=set.budget-spent,after=rest-planned,cap=Math.max(set.budget,spent+planned)||1;
   $('luRest').textContent=fmt(rest);$('luRest').style.color=rest<0?'var(--red)':'';
   $('luBarK').style.width=spent/cap*100+'%';$('luBarP').style.width=planned/cap*100+'%';$('luBarP').style.background=after<0?'var(--red)':'var(--blue)';
   $('luK').textContent=fmt(spent);$('luP').textContent=fmt(planned);$('luAfter').textContent=fmt(after);$('luAfter').style.color=after<0?'var(--red)':'';
-  $('luCnt').textContent=`${nOwn} gekauft, ${nPlan} geplant, ${open} ${open===1?'Platz':'Plätze'} frei`;
-  const pl=placed(),B=players.filter(p=>isOwn(p)&&!pl.has(p.id));
-  $('bench').innerHTML=B.length?`<div class="hd">Gekauft, nicht aufgestellt</div><div class="grp">${B.map(p=>`<button type="button" class="pi" data-cid="${esc(p.id)}"><span class="rk k">${esc(ini(p.name))}</span><span><div class="nm">${esc(p.name)}</div><div class="mt">${[esc(p.pos||''),esc(clubOf(p)),stHtml(K(p))].filter(Boolean).join(' · ')}</div></span><span class="pz">${fmt(paidOf(p))}<small>bezahlt</small></span>${CHEV}</button>`).join('')}</div>`:'';
+  $('luCnt').textContent=`${nOn} von 11 aufgestellt`;
+  $('autoBtn').hidden=!POS.some(pos=>freeIdx(pos).length&&benchPool(pos).length);
+  // Kader wie in Kickbase unter dem Feld: alle gekauften und geplanten Spieler, nach Position
+  const pl=placed();
+  $('kCnt').innerHTML=`Kader · <b style="color:${S.length>SQMAX?'var(--red)':'var(--ink)'};font-weight:600">${S.length} von ${SQMAX}</b>`;
+  const kRow=p=>{const own=isOwn(p),k=K(p),e=own?null:altOf(p),avg=avgOf(p);
+    const meta=[own?'<span class="st Gekauft">Gekauft</span>':'<span class="st Geboten">Geplant</span>',pl.has(p.id)?'aufgestellt':'Bank',stHtml(k),k?mkHtml(k.id):'',avg?'Ø '+fmt(Math.round(avg)):'',esc(clubOf(p)),e?'Ersatz: '+esc(last(e.name)):''].filter(Boolean).join(' · ');
+    return `<button type="button" class="pi" data-cid="${esc(p.id)}"><span class="rk ${own?'k':'pl2'}">${esc(ini(p.name))}</span><span><div class="nm">${esc(p.name)}</div><div class="mt">${meta}</div></span><span class="pz">${own?fmt(paidOf(p)):mwOf(p)!=null?fmt(cost(p)):'–'}<small>${own?'bezahlt':'max'}</small></span>${CHEV}</button>`};
+  $('kader').innerHTML=S.length?POS.map(pos=>{const L=S.filter(p=>p.pos===pos).sort((a,b)=>pl.has(b.id)-pl.has(a.id)||isOwn(b)-isOwn(a)||avgOf(b)-avgOf(a));
+    return L.length?`<p class="kh">${KADL[pos]} · ${L.length}</p><div class="grp">${L.map(kRow).join('')}</div>`:''}).join('')
+    :'<div class="grp"><p class="empty">Noch niemand im Kader. Tipp auf einen freien Platz oder auf „Hinzufügen“.</p></div>';
 }
 $('luForm').onchange=e=>{const f=e.target.value,c=counts(f);
-  lu={formation:f,slots:Object.fromEntries(Object.keys(c).map(k=>[k,(lu.slots[k]||[]).filter(id=>byId(id)).slice(0,c[k])]))};renderLU();save()};
-$('pitch').onclick=e=>{const b=e.target.closest('.sl');if(!b)return;const pos=b.dataset.pos,i=+b.dataset.i;
-  if(b.dataset.id)openC(byId(b.dataset.id),{pos,i});else openPick(pos,i)};
-$('bench').onclick=e=>{const b=e.target.closest('[data-cid]');if(b)openC(byId(b.dataset.cid),null)};
-function place(id){if(!pick)return;dropFromLineup(id);
-  const a=lu.slots[pick.pos]||[];a[pick.i]=id;lu.slots[pick.pos]=Array.from({length:Math.max(a.length,pick.i+1)},(_,j)=>a[j]??null);
+  lu={formation:f,slots:Object.fromEntries(Object.keys(c).map(k=>[k,(lu.slots[k]||[]).filter(id=>byId(id)).slice(0,c[k])]))};render();save()};
+$('pitch').onclick=e=>{const b=e.target.closest('.sl');if(!b)return;
+  if(b.dataset.id)openC(byId(b.dataset.id));else openPick({mode:'slot',pos:b.dataset.pos,i:+b.dataset.i})};
+$('kader').onclick=e=>{const b=e.target.closest('[data-cid]');if(b)openC(byId(b.dataset.cid))};
+$('kAdd').onclick=()=>openPick({mode:'bench',pos:null});
+// Auf einen Platz stellen. Wer dort stand, bleibt im Kader und sitzt auf der Bank.
+function place(id,s){dropFromLineup(id);
+  const a=lu.slots[s.pos]||[];a[s.i]=id;lu.slots[s.pos]=Array.from({length:Math.max(a.length,s.i+1)},(_,j)=>a[j]??null);
+  const p=byId(id);if(p&&!isOwn(p)){p.sq=true;if(p.status==='Verloren')p.status='Beobachten'}
   save();render();renderPl()}
 
-// Platz wählen: erst dein Kader (gekauft, geplant), darunter alle Bundesliga-Spieler der Position, nach Moneyball-Score
-let pkb=null,psMode='plan';
-function openPick(pos,i){pick={pos,i};$('pt').textContent=byId(lu.slots[pos]?.[i])?pos+' austauschen':pos+' hinzufügen';
-  $('pq').value='';$('pStep').hidden=true;$('pList').hidden=false;$('newP').hidden=KB.ok;renderPick();$('pdlg').showModal()}
+// Spieler wählen: für einen Platz (mode slot), für die Bank (bench) oder als Ersatz für einen geplanten Spieler (alt)
+let ps=null,psMode='plan';
+const pmsg=t=>{$('pMsg').textContent=t;$('pMsg').hidden=!t};
+$('pPos').innerHTML=['Alle',...POS].map(x=>`<button type="button" data-v="${x}">${x}</button>`).join('');
+function openPick(o){pick={...o,fpos:o.pos||'Alle'};
+  $('pt').textContent=pick.mode==='alt'?'Ersatz für '+last(byId(pick.for)?.name||''):pick.mode==='bench'?'Zum Kader hinzufügen':byId(lu.slots[pick.pos]?.[pick.i])?pick.pos+' austauschen':pick.pos+' hinzufügen';
+  $('pq').value='';$('pStep').hidden=true;$('pList').hidden=false;$('newP').hidden=KB.ok||pick.mode==='alt';$('pPos').hidden=pick.mode!=='bench';
+  pmsg(pick.mode==='bench'&&sqFull()?FULL:'');renderPick();$('pdlg').showModal()}
 function renderPick(){
-  const q=norm($('pq').value),pos=pick.pos,cur=lu.slots[pos]?.[pick.i],pl=placed(),hit=(...t)=>!q||t.some(x=>norm(x).includes(q));
-  const mine=players.filter(p=>p.pos===pos&&p.status!=='Verloren'&&hit(p.name,clubOf(p))).sort((a,b)=>isOwn(b)-isOwn(a)||(a.rank||9)-(b.rank||9)||avgOf(b)-avgOf(a));
+  for(const b of $('pPos').children)b.setAttribute('aria-pressed',b.dataset.v===pick.fpos);
+  const q=norm($('pq').value),fp=pick.fpos,okPos=x=>fp==='Alle'||x===fp,pl=placed(),hit=(...t)=>!q||t.some(x=>norm(x).includes(q));
+  const cur=pick.mode==='slot'?lu.slots[pick.pos]?.[pick.i]:pick.mode==='alt'?altOf(byId(pick.for))?.id:null;
+  const rowP=(p,ck)=>{const own=isOwn(p),sq=inSq(p),k=K(p);
+    const meta=[own?'<span class="st Gekauft">Gekauft</span>':sq?'<span class="st Geboten">Geplant</span>':p.wish?'<span class="s-warn">★ Wunsch</span>':'Beobachtet',sq?(pl.has(p.id)?'aufgestellt':'Bank'):esc(p.pos||''),esc(clubOf(p)),stHtml(k),k?mkHtml(k.id):''].filter(Boolean).join(' · ');
+    return `<button type="button" class="pi" data-id="${esc(p.id)}"><span class="rk ${own?'k':sq?'pl2':'b'}">${esc(ini(p.name))}</span><span><div class="nm">${esc(p.name)}</div><div class="mt">${meta}</div></span><span class="pz">${own?fmt(paidOf(p)):mwOf(p)!=null?fmt(cost(p)):'–'}<small>${own?'bezahlt':'max'}</small></span><span class="ck">${p.id===cur?'✓':ck||''}</span></button>`};
+  const mine=pick.mode==='slot'?squad().filter(p=>p.pos===pick.pos&&hit(p.name,clubOf(p))).sort((a,b)=>isOwn(b)-isOwn(a)||avgOf(b)-avgOf(a)):[];
+  const watch=players.filter(p=>!inSq(p)&&p.status!=='Verloren'&&okPos(p.pos)&&hit(p.name,clubOf(p))).sort((a,b)=>!!b.wish-!!a.wish||avgOf(b)-avgOf(a));
   const inPlan=new Set(players.map(p=>String(p.kb||'')));
-  const all=KB.ok?KB.players.filter(k=>POSN[k.pos]===pos&&k.st!==128&&!inPlan.has(k.id)&&hit(k.n,team(k))).sort((a,b)=>(MB.get(b.id)??-1)-(MB.get(a.id)??-1)||b.mv-a.mv):[];
-  const mineH=mine.map(p=>{const own=isOwn(p);return `<button type="button" class="pi" data-id="${esc(p.id)}"><span class="rk ${own?'k':'pl2'}">${esc(ini(p.name))}</span><span><div class="nm">${esc(p.name)}</div><div class="mt">${[own?'<span class="st Gekauft">Gekauft</span>':'<span class="st Geboten">Geplant</span>',stHtml(K(p)),pl.has(p.id)&&p.id!==cur?'schon aufgestellt':''].filter(Boolean).join(' · ')}</div></span><span class="pz">${own?fmt(paidOf(p)):mwOf(p)!=null?fmt(cost(p)):'–'}<small>${own?'bezahlt':'max'}</small></span><span class="ck">${p.id===cur?'✓':''}</span></button>`}).join('');
-  const allH=all.slice(0,q?40:25).map(k=>{const sc=MB.get(k.id);return `<button type="button" class="pi" data-kb="${esc(k.id)}"><span class="rk mb ${mbCls(sc)}">${sc??'–'}</span><span><div class="nm">${esc(k.n||k.ln)}</div><div class="mt">${[esc(team(k)),k.ap?'Ø '+k.ap:'',stHtml(k),liHtml(k),mkHtml(k.id)].filter(Boolean).join(' · ')}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>MW</small></span><span class="ck">+</span></button>`}).join('');
-  $('plist').innerHTML=(mineH?`<div class="hd">Dein Kader und Plan</div><div class="grp">${mineH}</div>`:'')
-    +(KB.ok?`<div class="hd">Alle ${pos === 'TW' ? 'Torhüter' : pos === 'ABW' ? 'Abwehrspieler' : pos === 'MF' ? 'Mittelfeldspieler' : 'Stürmer'} · Kreis = Moneyball-Score</div>`+(allH?`<div class="grp">${allH}</div>`:'<div class="grp"><p class="empty">Keine Spieler gefunden.</p></div>'):'')
-    +(!mineH&&!KB.ok?`<div class="grp" style="margin-top:12px"><p class="empty">Noch kein ${esc(pos)} im Plan</p></div>`:'');
+  const all=KB.ok?KB.players.filter(k=>okPos(POSN[k.pos])&&k.st!==128&&!inPlan.has(k.id)&&hit(k.n,team(k))).sort((a,b)=>(MB.get(b.id)??-1)-(MB.get(a.id)??-1)||b.mv-a.mv):[];
+  const allH=all.slice(0,q?40:25).map(k=>{const sc=MB.get(k.id);return `<button type="button" class="pi" data-kb="${esc(k.id)}"><span class="rk mb ${mbCls(sc)}">${sc??'–'}</span><span><div class="nm">${esc(k.n||k.ln)}</div><div class="mt">${[fp==='Alle'?esc(POSN[k.pos]||''):'',esc(team(k)),k.ap?'Ø '+k.ap:'',stHtml(k),liHtml(k),mkHtml(k.id)].filter(Boolean).join(' · ')}</div></span><span class="pz">${fmt(k.mv/1e6)}<small>MW</small></span><span class="ck">+</span></button>`}).join('');
+  const nm=fp==='Alle'?'Spieler':{TW:'Torhüter',ABW:'Abwehrspieler',MF:'Mittelfeldspieler',ST:'Stürmer'}[fp];
+  $('plist').innerHTML=(pick.mode==='alt'&&cur?'<div class="grp" style="margin-top:12px"><button type="button" class="pi" data-none="1"><span class="rk b">–</span><span><div class="nm" style="color:var(--red)">Keinen Ersatz</div></span><span></span><span></span></button></div>':'')
+    +(mine.length?`<div class="hd">Dein Kader</div><div class="grp">${mine.map(p=>rowP(p)).join('')}</div>`:'')
+    +(watch.length?`<div class="hd">Wunschspieler und beobachtet</div><div class="grp">${watch.map(p=>rowP(p,'+')).join('')}</div>`:'')
+    +(KB.ok?`<div class="hd">Alle ${nm} · Kreis = Moneyball-Score</div>`+(allH?`<div class="grp">${allH}</div>`:'<div class="grp"><p class="empty">Keine Spieler gefunden.</p></div>'):'')
+    +(!mine.length&&!watch.length&&!KB.ok?'<div class="grp" style="margin-top:12px"><p class="empty">Noch kein passender Spieler im Plan</p></div>':'');
 }
 $('pq').oninput=renderPick;
+$('pPos').onclick=e=>{const b=e.target.closest('button');if(!b||!pick)return;pick.fpos=b.dataset.v;renderPick()};
 $('pf').onsubmit=e=>e.preventDefault();
 $('plist').onclick=e=>{const b=e.target.closest('.pi');if(!b||!pick)return;
-  if(b.dataset.id){$('pdlg').close();place(b.dataset.id);return}
-  const k=KB.by.get(b.dataset.kb);if(!k)return;pkb=k;psMode='plan';
-  $('psName').textContent=k.n||k.ln;$('psMeta').innerHTML=[esc(POSN[k.pos]||''),esc(team(k)),k.ap?'Ø '+k.ap:'','MW '+fmt(k.mv/1e6)+' Mio',stHtml(k)].filter(Boolean).join(' · ');
-  $('psPaid').value=dez(Math.round(k.mv/1e5)/10);$('pList').hidden=true;$('pStep').hidden=false;syncPs()};
-function syncPs(){const k=pkb,own=psMode==='own';
+  if(pick.mode==='alt'){const t=byId(pick.for);if(!t)return;clearAlt(t);
+    if(!b.dataset.none){let p=b.dataset.id?byId(b.dataset.id):null;if(!p){const k=KB.by.get(b.dataset.kb);if(!k)return;p=newPlan(k);players.push(p)}p.altFor=t.id}
+    save();$('pdlg').close();render();renderPl();openC(t);return}
+  const p=b.dataset.id?byId(b.dataset.id):null,k=p?K(p):KB.by.get(b.dataset.kb);if(!p&&!k)return;
+  if(p&&inSq(p)){$('pdlg').close();place(p.id,pick);return}
+  if(sqFull()){pmsg(FULL);$('pdlg').scrollTop=0;return}
+  ps={p,k};psMode='plan';
+  $('psName').textContent=p?p.name:(k.n||k.ln);
+  $('psMeta').innerHTML=(k?[esc(POSN[k.pos]||''),esc(team(k)),k.ap?'Ø '+k.ap:'','MW '+fmt(k.mv/1e6)+' Mio',stHtml(k)]:[esc(p.pos||''),esc(clubOf(p))]).filter(Boolean).join(' · ');
+  const mv=k&&k.mv?k.mv/1e6:mwOf(p);$('psPaid').value=mv!=null?dez(Math.round(mv*10)/10):'';
+  pmsg('');$('pList').hidden=true;$('pStep').hidden=false;syncPs()};
+function syncPs(){const {p,k}=ps,own=psMode==='own';
   for(const b of $('psSt').children)b.setAttribute('aria-pressed',b.dataset.v===psMode);
   $('psPaidRow').hidden=!own;
-  const spent=players.filter(isOwn).reduce((s,p)=>s+paidOf(p),0),paid=num($('psPaid').value);
+  const spent=players.filter(isOwn).reduce((s,x)=>s+paidOf(x),0),paid=num($('psPaid').value);
   if(own)$('psHint').textContent=paid!=null?`Zählt sofort gegen dein Budget. Danach hast du noch ${fmt(set.budget-spent-paid)} Mio.`:'Bitte den Kaufpreis eintragen.';
-  else{const b=k.mv/1e6*(1+(set.sB??0)/100),ep=POP.size?expPrice(k):null;
-    $('psHint').textContent=`Wird als geplanter Kauf eingetragen, mit Max-Gebot ${fmt(b)} Mio (Marktwert + ${fmt(set.sB??0)} %).`+(ep!=null?` Realistisch nötig: ~${fmt(ep)} Mio.`:'')+' Das Budget zählt erst, wenn du ihn als gekauft markierst.'}
-  $('psAdd').textContent=own?'Als gekauft aufstellen':'Als geplant aufstellen'}
+  else{const pr=p?.prio||'B',mv=k&&k.mv?k.mv/1e6:mwOf(p),b=mv!=null?mv*(1+(set['s'+pr]??0)/100):null,ep=k&&k.mv&&POP.size?expPrice(k):null;
+    $('psHint').textContent=(b!=null?`Wird als geplanter Kauf eingetragen, mit Max-Gebot ${fmt(b)} Mio (Marktwert + ${fmt(set['s'+pr]??0)} %).`:'Wird als geplanter Kauf eingetragen.')+(ep!=null?` Realistisch nötig: ~${fmt(ep)} Mio.`:'')+' Das Budget zählt erst, wenn du ihn als gekauft markierst.'}
+  $('psAdd').textContent=(own?'Als gekauft ':'Als geplant ')+(pick.mode==='bench'?'in den Kader':'aufstellen')}
 $('psSt').onclick=e=>{const b=e.target.closest('button');if(!b)return;psMode=b.dataset.v;syncPs()};
 $('psPaid').oninput=syncPs;
 $('psBack').onclick=()=>{$('pStep').hidden=true;$('pList').hidden=false};
-$('psAdd').onclick=()=>{const k=pkb;if(!k||!pick)return;const own=psMode==='own',paid=num($('psPaid').value);
+$('psAdd').onclick=()=>{if(!ps||!pick)return;const own=psMode==='own',paid=num($('psPaid').value);
   if(own&&paid==null){$('psHint').textContent='Bitte den Kaufpreis eintragen.';return}
-  const p={id:'p'+Date.now().toString(36),name:k.n||k.ln,club:team(k),pos:POSN[k.pos]||pick.pos,prio:'B',status:own?'Gekauft':'Beobachten',kb:k.id,
-    mw:null,paid:own?paid:null,pts:null,games:null,note:'',rank:null,altFor:null,order:Date.now()};
-  players.push(p);$('pdlg').close();place(p.id)};
-$('newP').onclick=()=>{const pos=pick?.pos;$('pdlg').close();openP(null);form.pos=pos||'MF';syncSeg()};
+  if(sqFull()){pmsg(FULL);$('pStep').hidden=true;$('pList').hidden=false;return}
+  let p=ps.p;if(!p){p=newPlan(ps.k);players.push(p)}
+  if(own){p.status='Gekauft';p.paid=paid;clearAlt(p)}else if(p.status==='Verloren')p.status='Beobachten';
+  p.sq=!own;$('pdlg').close();
+  if(pick.mode==='slot')place(p.id,pick);else{save();render();renderPl()}};
+$('newP').onclick=()=>{const pos=pick?.pos;$('pdlg').close();openP(null);form.pos=pos||'MF';$('fSq').checked=pick?.mode!=='alt';syncSeg()};
 
 // Spielerblatt: nur das Wichtigste, der Rest unter „Details“
-let cp=null,cslot=null;
-function openC(p,slot){if(!p)return;cp=p;cslot=slot;renderC();$('cdlg').showModal()}
-function renderC(){const p=cp,k=K(p),own=isOwn(p);
+let cp=null,cSure=false;
+function openC(p){if(!p)return;cp=p;cSure=false;renderC();if(!$('cdlg').open)$('cdlg').showModal()}
+function renderC(){const p=cp,k=K(p),own=isOwn(p),s=slotOf(p.id),e=own?null:altOf(p);
   $('ct').textContent=p.name;
-  $('cMeta').innerHTML=[esc(p.pos||''),esc(clubOf(p)),k?mkHtml(k.id):''].filter(Boolean).join(' · ');
+  $('cMeta').innerHTML=[esc(p.pos||''),esc(clubOf(p)),s?'aufgestellt':'Bank',k?mkHtml(k.id):''].filter(Boolean).join(' · ');
   for(const b of $('cSt').children)b.setAttribute('aria-pressed',(b.dataset.v==='own')===own);
   $('cPaidRow').hidden=!own;if(document.activeElement!==$('cPaid'))$('cPaid').value=dez(p.paid);
   const tp=ptsOf(p),ap=avgOf(p),mb=k?MB.get(k.id):null;
@@ -697,41 +736,44 @@ function renderC(){const p=cp,k=K(p),own=isOwn(p);
     else if(k.ls===-1)h.push(`<span class="${isSusp(k.lr)?'s-warn':'s-bad'}">Fehlt${k.lr?': '+esc(k.lr):''}</span>`);
     if(!own&&k.mv&&POP.size)h.push(`Marktwert ${fmt(k.mv/1e6)} Mio, realistisch nötig ~${fmt(expPrice(k))} Mio`)}
   $('cHint').innerHTML=h.join('. ')+(h.length?'.':'');
-  $('cTopTxt').innerHTML=isTop(p)?`<span class="s-warn">★</span> Top-Ziel ${p.rank} <span style="color:var(--mute)">· Stern wegnehmen</span>`:'<span style="color:var(--blue)">☆ Zum Top-Ziel machen</span>';
-  $('cSwap').hidden=!cslot;$('cOut').hidden=!cslot;$('cIn').hidden=!!cslot;
+  const A=(act,txt,chev,r)=>`<button type="button" class="pk" data-act="${act}"><span>${txt}</span><span style="color:var(--mute);font-size:15px">${r||''}</span><span class="ck">${chev?'›':''}</span></button>`,c=v=>`<span style="color:var(--${v})">`;
+  $('cAct').innerHTML=(own?'':'<div class="grp" style="margin-top:20px">'
+      +A('wish',p.wish?`${c('orange')}★</span> Wunschspieler`:`${c('blue')}☆ Als Wunschspieler merken</span>`,0,p.wish?'Stern weg':'')
+      +A('alt',e?`Ersatz: <b>${esc(e.name)}</b>`:`${c('blue')}Ersatz festlegen</span>`,1)
+      +A('lost',c('orange')+(e?`Verloren, ${esc(last(e.name))} rückt nach`:'Verloren (überboten)')+'</span>')+'</div>')
+    +`<div class="grp" style="margin-top:${own?20:12}px">`
+    +(s?A('swap',c('blue')+'Austauschen</span>',1)+A('bench',c('blue')+'Auf die Bank</span>'):A('in',c('blue')+'Aufstellen</span>'))
+    +A('out',c('red')+(own&&cSure?'Nochmal tippen: Kaufpreis zählt dann nicht mehr':'Aus dem Kader nehmen')+'</span>')+'</div>';
 }
-$('cTop').onclick=()=>{if(!cp)return;const ok=toggleTop(cp);renderC();if(!ok)$('cHint').textContent=topMsg};
 $('cf').onsubmit=e=>e.preventDefault();
 $('cSt').onclick=e=>{const b=e.target.closest('button');if(!b||!cp)return;const own=b.dataset.v==='own';
-  if(own&&!isOwn(cp)){cp.status='Gekauft';if(cp.paid==null){const m=mwOf(cp);cp.paid=m!=null?Math.round(m*10)/10:null}}
-  else if(!own&&isOwn(cp))cp.status='Beobachten';
-  save();renderC();render();renderPl()};
+  if(own&&!isOwn(cp)){cp.status='Gekauft';clearAlt(cp);if(cp.paid==null){const m=mwOf(cp);cp.paid=m!=null?Math.round(m*10)/10:null}}
+  else if(!own&&isOwn(cp)){cp.status='Beobachten';cp.sq=true}
+  cSure=false;save();renderC();render();renderPl()};
 $('cPaid').oninput=e=>{if(!cp)return;cp.paid=num(e.target.value);save();render();renderC()};
 $('cMore').onclick=()=>{const p=cp;$('cdlg').close();openP(p)};
-$('cSwap').onclick=()=>{if(!cslot)return;$('cdlg').close();openPick(cslot.pos,cslot.i)};
-$('cOut').onclick=()=>{if(!cp)return;dropFromLineup(cp.id);save();$('cdlg').close();render()};
-$('cIn').onclick=()=>{if(!cp)return;const c=counts(lu.formation),a=lu.slots[cp.pos]||[],i=Array.from({length:c[cp.pos]||0},(_,j)=>j).find(j=>!byId(a[j]));
-  if(i==null){$('cHint').textContent=`Kein freier Platz als ${cp.pos}. Tausch zuerst einen Spieler aus.`;return}
-  pick={pos:cp.pos,i};$('cdlg').close();place(cp.id)};
-$('autoBtn').onclick=()=>{const c=counts(lu.formation),used=new Set(Object.values(lu.slots).flat().filter(Boolean));
-  const rk=p=>p.status==='Gekauft'?0:p.rank&&p.status!=='Verloren'?p.rank:p.altFor&&byId(p.altFor)?.status==='Verloren'?4:p.altFor?99:5;
-  for(const pos in c){const pool=players.filter(p=>p.pos===pos&&!used.has(p.id)&&p.status!=='Verloren'&&rk(p)<99&&!UNAV.has(K(p)?.st)).sort((a,b)=>rk(a)-rk(b)||avgOf(b)-avgOf(a));
-    const a=lu.slots[pos]||[];for(let i=0;i<c[pos];i++)if(!byId(a[i])&&pool.length){a[i]=pool.shift().id;used.add(a[i])}
-    lu.slots[pos]=Array.from({length:c[pos]},(_,j)=>a[j]??null)}
-  renderLU();save()};
+$('cAct').onclick=e=>{const b=e.target.closest('[data-act]');if(!b||!cp)return;const p=cp,a=b.dataset.act;
+  if(a==='wish'){toggleWish(p);renderC()}
+  else if(a==='alt'){$('cdlg').close();openPick({mode:'alt',pos:p.pos,for:p.id})}
+  else if(a==='lost'){lose(p);$('cdlg').close();render();renderPl()}
+  else if(a==='swap'){const s=slotOf(p.id);$('cdlg').close();if(s)openPick({mode:'slot',pos:s.pos,i:s.i})}
+  else if(a==='bench'){dropFromLineup(p.id);save();render();renderC()}
+  else if(a==='in'){const i=freeIdx(p.pos)[0];
+    if(i==null){$('cHint').textContent=`Kein freier Platz als ${p.pos}. Setz erst einen ${p.pos} auf die Bank oder wähl eine andere Formation.`;return}
+    place(p.id,{pos:p.pos,i});renderC()}
+  else if(a==='out'){if(isOwn(p)&&!cSure){cSure=true;renderC();return}
+    if(isOwn(p))p.status='Beobachten';p.sq=false;dropFromLineup(p.id);save();$('cdlg').close();render();renderPl()}};
+$('autoBtn').onclick=()=>{for(const pos of POS){const pool=benchPool(pos);for(const i of freeIdx(pos)){if(!pool.length)break;
+    const a=lu.slots[pos]||[];a[i]=pool.shift().id;lu.slots[pos]=Array.from({length:Math.max(a.length,i+1)},(_,j)=>a[j]??null)}}
+  save();render()};
 
 /* ---------- Team auffüllen ---------- */
 const mdCount=()=>{let m=0;for(const k of KB.players)if(k.g>m)m=k.g;return m||14};
 function trendDay(k){if(!k)return 0;if(k.w!=null&&k.wd>=3)return k.w/k.wd;return k.d||0}
 function gainMio(k){if(!k||!k.mv)return 0;const g=trendDay(k)*7,cap=.25*k.mv;return Math.max(-cap,Math.min(cap,g))/1e6}
 const opt={auto:true,mkt:false,real:true,excl:new Set(),res:null};
-function fixedSet(){
-  const out=[],seen=new Set();
-  const add=p=>{if(!p||seen.has(p.id)||!POS.includes(p.pos))return;seen.add(p.id);const k=K(p);out.push({p,k,pos:p.pos,cost:cost(p),E:k?(expPts(k)??(k.ap||0)*.7):avgOf(p)})};
-  for(const t of tops()){const a=altOf(t);if(t.status==='Verloren'){if(a&&a.status!=='Verloren')add(a)}else add(t)}
-  for(const p of players)if(p.status==='Gekauft')add(p);
-  for(const id of placed())add(byId(id)); // wer aufgestellt ist, bleibt; „Team auffüllen“ füllt nur die freien Plätze
-  return out;
+function fixedSet(){ // wer aufgestellt ist, bleibt; „Team auffüllen“ füllt nur die freien Plätze
+  return [...placed()].map(byId).filter(p=>POS.includes(p.pos)).map(p=>{const k=K(p);return {p,k,pos:p.pos,cost:cost(p),E:k?(expPts(k)??(k.ap||0)*.7):avgOf(p)}});
 }
 function knap(items,K,B){
   const W=B+1,best=new Float64Array((K+1)*W).fill(-Infinity),keep=new Uint8Array(Math.max(1,items.length*(K+1)*W));
@@ -754,18 +796,23 @@ function combine(dp,n,W){
   return {val:cur[W-1],pick};
 }
 function solveOpt(){
-  const fx=fixedSet(),fc={TW:0,ABW:0,MF:0,ST:0};for(const f of fx){fc[f.pos]++;if(opt.real&&f.k&&f.k.mv&&f.p.status!=='Gekauft')f.cost=Math.max(f.cost,expPrice(f.k))}
-  const R=set.budget-fx.reduce((s,f)=>s+f.cost,0),unit=R>100?.2:.1,B=Math.max(0,Math.floor(R/unit+1e-9)),W=B+1;
-  const res={fx,R,best:null};
+  const adj=(p,k,c)=>opt.real&&k&&k.mv&&!isOwn(p)?Math.max(c,expPrice(k)):c;
+  const fx=fixedSet(),fc={TW:0,ABW:0,MF:0,ST:0};for(const f of fx){fc[f.pos]++;f.cost=adj(f.p,f.k,f.cost)}
+  // Bank: schon im Kader und im Budget, kann ohne Mehrkosten auf einen freien Platz
+  const pl=placed(),bench=squad().filter(p=>!pl.has(p.id)),bCost=bench.reduce((s,p)=>s+adj(p,K(p),cost(p)),0);
+  const R=set.budget-fx.reduce((s,f)=>s+f.cost,0)-bCost,unit=R>100?.2:.1,B=Math.max(0,Math.floor(R/unit+1e-9)),W=B+1;
+  const res={fx,R,best:null,sq:squad().length};
   res.withAp=KB.players.filter(k=>k.ap>0).length;res.known=KB.players.filter(k=>k.ap>0&&k.g!=null).length;
   if(!KB.ok){res.err='Noch keine Kickbase-Daten.';return res}
   if(!res.known){res.err='Noch keine Einsatzdaten. Die ersten Spieler kommen mit dem nächsten Abruf um 7 Uhr, danach jeden Tag weitere.';return res}
-  if(R<=0){res.err='Deine festen Spieler brauchen schon das ganze Budget.';return res}
+  if(R<=0&&!bench.length){res.err='Dein Kader braucht schon das ganze Budget.';return res}
   const forms=(opt.auto?FORMS:[lu.formation]).filter(f=>{const c=counts(f);return POS.every(k=>fc[k]<=c[k])});
   if(!forms.length){res.err='Keine Formation passt zu deinen festen Spielern.';return res}
   const need={TW:0,ABW:0,MF:0,ST:0};for(const f of forms){const c=counts(f);for(const k of POS)need[k]=Math.max(need[k],c[k]-fc[k])}
-  const fxKb=new Set(fx.map(f=>String(f.p.kb||''))),sB=(set.sB??10)/100,dp={};
+  const fxKb=new Set([...fx.map(f=>f.p),...bench].map(p=>String(p.kb||''))),sB=(set.sB??10)/100,dp={};
   for(const pos of POS){const items=[];
+    for(const p of bench){const k=K(p);if(p.pos!==pos||!k||opt.excl.has(k.id))continue;const E=expPts(k);if(E==null||E<=0)continue;
+      const g=gainMio(k);items.push({k,E,c:0,cu:0,m:false,g,v:E+2*g,own:p})}
     for(const k of KB.players){
       if(POSN[k.pos]!==pos||fxKb.has(k.id)||opt.excl.has(k.id))continue;
       const m=mkt(k.id);if(opt.mkt&&!m)continue;
@@ -777,7 +824,8 @@ function solveOpt(){
   }
   for(const f of forms){const c=counts(f),n={};for(const k of POS)n[k]=c[k]-fc[k];
     const r=combine(dp,n,W);if(r&&(!res.best||r.val>res.best.val))res.best={...r,f}}
-  if(!res.best)res.err=opt.mkt?'Mit den Spielern auf dem Transfermarkt lässt sich die Startelf nicht im Budget füllen.':'Keine passende Kombination im Budget gefunden.';
+  if(res.best){res.newN=POS.flatMap(x=>res.best.pick[x]||[]).filter(i=>!i.own).length;res.over=res.sq+res.newN>SQMAX}
+  if(!res.best)res.err=R<=0?'Dein Kader braucht schon das ganze Budget. Für die freien Plätze bleibt nichts übrig.':opt.mkt?'Mit den Spielern auf dem Transfermarkt lässt sich die Startelf nicht im Budget füllen.':'Keine passende Kombination im Budget gefunden.';
   return res;
 }
 const POSL={TW:'Torwart',ABW:'Abwehr',MF:'Mittelfeld',ST:'Sturm'};
@@ -788,16 +836,17 @@ function renderOpt(){
   $('optCur').textContent='Aktuelle ('+lu.formation+')';
   const r=opt.res;if(!r){$('optSum').innerHTML='<p class="busy">Berechne …</p>';$('optList').innerHTML='';return}
   $('optReset').hidden=!opt.excl.size;$('optReset').textContent=`Ausgeschlossene zurückholen (${opt.excl.size})`;
-  $('optNote').textContent=`Berücksichtigt nur Spieler mit bekannten Einsätzen (${r.known} von ${r.withAp}). Die Liste wächst jede Nacht. Erwartete Punkte = Saisonschnitt und Form × Startelf-Chance × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem Reset. Spieler vom Transfermarkt leicht bevorzugt. ${opt.real?`Preis = Marktwert + Konkurrenz-Aufschlag (bis ${fmt(set.ov??25)} Mio für Top-Favoriten, sonst ${fmt(set.ovb??5)} %), auch für deine Top 3.`:`Gebot = Marktwert + ${fmt(set.sB??10)} % (Prio B).`} Tendenz = Marktwertänderung der letzten Tage, keine Garantie.`;
+  $('optNote').textContent=`Berücksichtigt nur Spieler mit bekannten Einsätzen (${r.known} von ${r.withAp}). Die Liste wächst jede Nacht. Erwartete Punkte = Saisonschnitt und Form × Startelf-Chance × Programm der nächsten ${ui.hz===1?'Partie':ui.hz+' Partien'} ab dem Reset. Spieler vom Transfermarkt leicht bevorzugt. ${opt.real?`Preis = Marktwert + Konkurrenz-Aufschlag (bis ${fmt(set.ov??25)} Mio für Top-Favoriten, sonst ${fmt(set.ovb??5)} %), auch für deine geplanten Spieler.`:`Gebot = Marktwert + ${fmt(set.sB??10)} % (Prio B).`} Tendenz = Marktwertänderung der letzten Tage, keine Garantie.`;
   if(r.err&&!r.best){$('optSum').innerHTML=`<p class="empty">${esc(r.err)}</p>`;$('optList').innerHTML='';$('optApply').disabled=true;return}
-  $('optApply').disabled=false;
+  $('optApply').disabled=!!r.over;
   const b=r.best,chosen=POS.flatMap(p=>b.pick[p]||[]),spend=chosen.reduce((s,i)=>s+i.c,0);
   const pts=r.fx.reduce((s,f)=>s+(f.E||0),0)+chosen.reduce((s,i)=>s+i.E,0),gain=chosen.reduce((s,i)=>s+i.g,0)+r.fx.reduce((s,f)=>s+(f.k?gainMio(f.k):0),0);
   $('optSum').innerHTML=`<div class="bl">Erwartete Punkte pro Spieltag</div><div class="bn">${fmt(Math.round(pts))} <small>Startelf ${esc(b.f)}</small></div>
-    <div class="sumg"><div><b>${fmt(spend)}</b><span>Mio für ${chosen.length} Spieler</span></div><div><b style="color:${r.R-spend<0?'var(--red)':''}">${fmt(r.R-spend)}</b><span>Mio bleiben übrig</span></div>
-    <div><b>${fmt(r.R)}</b><span>Mio frei nach festen Spielern</span></div><div><b class="tr ${gain>=0?'up':'dn'}">${gain>=0?'+':'−'}${fmt(Math.abs(gain))}</b><span>Mio Tendenz pro Woche</span></div></div>`;
-  const fxRow=f=>`<div class="orow"><span class="rk ${f.p.status==='Gekauft'?'k':''}">${f.p.status==='Gekauft'?'✓':esc(f.p.rank||'B')}</span><span><div class="nm">${esc(f.p.name)}</div><div class="mt">${f.p.status==='Gekauft'?'gekauft':'fest eingeplant'}${f.k?' · '+esc(team(f.k)):''}</div></span><span class="pz">${fmt(f.cost)}<small>${f.p.status==='Gekauft'?'bezahlt':opt.real?'Preis ~':'max'}</small></span><span></span></div>`;
-  const itRow=i=>`<div class="orow"><span class="rk b ps">${esc(POSN[i.k.pos])}</span><span><div class="nm">${esc(i.k.n||i.k.ln)}</div><div class="mt">${[stHtml(i.k),i.m?mkHtml(i.k.id):'',esc(team(i.k)),'Ø '+i.k.ap,i.k.g+' Sp.',i.g?trHtml(i.g*1e6):''].filter(Boolean).join(' · ')}</div></span><span class="pz">${fmt(i.c)}<small>${opt.real?'Preis ~':'Gebot bis'}</small></span><button type="button" class="xb" data-ex="${esc(i.k.id)}" aria-label="${esc(i.k.n||i.k.ln)} ausschließen">✕</button></div>`;
+    <div class="sumg"><div><b>${fmt(spend)}</b><span>Mio für ${r.newN} ${r.newN===1?'neuen Spieler':'neue Spieler'}</span></div><div><b style="color:${r.R-spend<0?'var(--red)':''}">${fmt(r.R-spend)}</b><span>Mio bleiben übrig</span></div>
+    <div><b>${fmt(r.R)}</b><span>Mio frei nach deinem Kader</span></div><div><b class="tr ${gain>=0?'up':'dn'}">${gain>=0?'+':'−'}${fmt(Math.abs(gain))}</b><span>Mio Tendenz pro Woche</span></div></div>`
+    +(r.over?`<p class="err" style="margin:12px 0 0">Damit hättest du ${r.sq+r.newN} Spieler im Kader, erlaubt sind ${SQMAX}. Nimm erst Spieler aus dem Kader.</p>`:'');
+  const fxRow=f=>`<div class="orow"><span class="rk ${isOwn(f.p)?'k':'pl2'}">${esc(ini(f.p.name))}</span><span><div class="nm">${esc(f.p.name)}</div><div class="mt">${isOwn(f.p)?'gekauft':'geplant'}, aufgestellt${f.k?' · '+esc(team(f.k)):''}</div></span><span class="pz">${fmt(f.cost)}<small>${f.p.status==='Gekauft'?'bezahlt':opt.real?'Preis ~':'max'}</small></span><span></span></div>`;
+  const itRow=i=>`<div class="orow">${i.own?`<span class="rk ${isOwn(i.own)?'k':'pl2'}">${esc(ini(i.own.name))}</span>`:`<span class="rk b ps">${esc(POSN[i.k.pos])}</span>`}<span><div class="nm">${esc(i.k.n||i.k.ln)}</div><div class="mt">${[i.own?'von der Bank':'',stHtml(i.k),i.m?mkHtml(i.k.id):'',esc(team(i.k)),'Ø '+i.k.ap,i.k.g+' Sp.',i.g?trHtml(i.g*1e6):''].filter(Boolean).join(' · ')}</div></span><span class="pz">${i.own?fmt(isOwn(i.own)?paidOf(i.own):cost(i.own)):fmt(i.c)}<small>${i.own?'im Kader':opt.real?'Preis ~':'Gebot bis'}</small></span><button type="button" class="xb" data-ex="${esc(i.k.id)}" aria-label="${esc(i.k.n||i.k.ln)} ausschließen">✕</button></div>`;
   $('optList').innerHTML=POS.map(pos=>{const f=r.fx.filter(x=>x.pos===pos),it=(b.pick[pos]||[]).sort((x,y)=>y.E-x.E);if(!f.length&&!it.length)return'';
     return `<div class="hd">${POSL[pos]}</div><div class="grp">${f.map(fxRow).join('')}${it.map(itRow).join('')}</div>`}).join('');
 }
@@ -808,11 +857,12 @@ $('optPool').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.mkt
 $('optPrice').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.real=b.dataset.v==='real';runOpt()};
 $('optList').onclick=e=>{const b=e.target.closest('[data-ex]');if(!b)return;opt.excl.add(b.dataset.ex);runOpt()};
 $('optReset').onclick=()=>{opt.excl.clear();runOpt()};
-$('optApply').onclick=()=>{const r=opt.res;if(!r||!r.best)return;
+$('optApply').onclick=()=>{const r=opt.res;if(!r||!r.best||r.over)return;
   const b=r.best,slots={TW:[],ABW:[],MF:[],ST:[]};
   for(const f of r.fx)slots[f.pos].push(f.p.id);
-  for(const pos of POS)for(const it of b.pick[pos]||[]){let p=players.find(x=>String(x.kb)===it.k.id);
-    if(!p){p={id:'kb'+it.k.id,name:it.k.n||it.k.ln,club:team(it.k),pos,prio:'B',status:'Beobachten',kb:it.k.id,mw:null,paid:null,pts:null,games:null,note:'Vorschlag aus „Team auffüllen“',rank:null,altFor:null,order:Date.now()};players.push(p)}
+  for(const pos of POS)for(const it of b.pick[pos]||[]){let p=it.own||players.find(x=>String(x.kb)===it.k.id);
+    if(!p){p=newPlan(it.k,{pos,note:'Vorschlag aus „Team auffüllen“'});players.push(p)}
+    if(!isOwn(p)){p.sq=true;if(p.status==='Verloren')p.status='Beobachten'}
     slots[pos].push(p.id)}
   const c=counts(b.f);lu={formation:b.f,slots:Object.fromEntries(POS.map(k=>[k,Array.from({length:c[k]},(_,i)=>slots[k][i]??null)]))};
   save();$('odlg').close();render();renderPl()};
@@ -820,7 +870,8 @@ $('optApply').onclick=()=>{const r=opt.res;if(!r||!r.best)return;
 /* ---------- Spieler bearbeiten ---------- */
 function seg(el,opts,key){$(el).innerHTML=opts.map(o=>`<button type="button" data-v="${o}">${o}</button>`).join('');
   $(el).onclick=e=>{const b=e.target.closest('button');if(!b)return;form[key]=b.dataset.v;syncSeg();calc()}}
-function syncSeg(){for(const[el,k]of[['sStatus','status'],['sPos','pos'],['sPrio','prio']])for(const b of $(el).children)b.setAttribute('aria-pressed',b.dataset.v===form[k])}
+function syncSeg(){for(const[el,k]of[['sStatus','status'],['sPos','pos'],['sPrio','prio']])for(const b of $(el).children)b.setAttribute('aria-pressed',b.dataset.v===form[k]);
+  const st=form.status;$('fSq').disabled=st==='Gekauft'||st==='Verloren';if(st==='Gekauft')$('fSq').checked=true;if(st==='Verloren')$('fSq').checked=false}
 function calc(){const k=form.kb?KB.by.get(String(form.kb)):null;const mv=k&&k.mv?k.mv/1e6:num($('fMw').value),b=bid({mw:mv,prio:form.prio});$('fBid').textContent=fmt(b);
   const ep=k&&k.mv&&POP.size?expPrice(k):null;$('fNeed').textContent=ep!=null?`Realistisch nötig: ~${fmt(ep)} Mio (${popTxt(k)})${b!=null&&b<ep-.05?' – dein Gebot liegt darunter.':''}`:''}
 seg('sStatus',STAT,'status');seg('sPos',POS,'pos');seg('sPrio',PRIO,'prio');
@@ -860,9 +911,10 @@ function openP(p,k){
   form={status:p?.status||'Beobachten',pos:p?.pos||(k?POSN[k.pos]:'')||'MF',prio:p?.prio||'B',kb:p?.kb||k?.id||null};
   $('dt').textContent=p?p.name:k?(k.n||k.ln):'Neuer Spieler';
   $('saveBtn').textContent=p?'Sichern':'Hinzufügen';
-  const T=tops().filter(t=>t.id!==p?.id);
-  $('fRank').innerHTML=['<option value="">Preis-Leistung</option>',...Array.from({length:topN()},(_,i)=>`<option value="r${i+1}">Top-Ziel ${i+1}</option>`),...T.map(t=>`<option value="a${esc(t.id)}">Plan B für ${esc(last(t.name))}</option>`)].join('');
-  $('fRank').value=p?.rank?'r'+p.rank:p?.altFor?'a'+p.altFor:'';
+  const T=players.filter(t=>t.id!==p?.id&&((inSq(t)&&!isOwn(t))||t.id===p?.altFor));
+  $('fAlt').innerHTML=['<option value="">–</option>',...T.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`)].join('');
+  $('fAlt').value=p?.altFor&&byId(p.altFor)?p.altFor:'';
+  $('fWish').checked=!!p?.wish;$('fSq').checked=inSq(p);
   $('fName').value=p?.name||(k?(k.n||k.ln):'');$('fClub').value=p?.club||team(k)||'';$('fMw').value=p?.mw??'';$('fPaid').value=p?.paid??'';
   $('fPts').value=p?.pts??'';$('fGames').value=p?.games??'';$('fNote').value=p?.note||'';
   const linked=!!k;$('kbWrap').hidden=!linked;$('clubRow').hidden=linked;
@@ -872,7 +924,7 @@ function openP(p,k){
   $('delBtn').hidden=!p;$('delBtn').textContent='Spieler löschen';$('delBtn').dataset.sure='';$('fErr').textContent='';syncSeg();calc();$('dlg').showModal();
 }
 document.addEventListener('click',e=>{
-  const st=e.target.closest('[data-star]');if(st){toggleTop(byId(st.dataset.star));return}
+  const st=e.target.closest('[data-star]');if(st){toggleWish(byId(st.dataset.star));return}
   const b=e.target.closest('.row');
   if(b){if(b.dataset.kb){const k=KB.by.get(b.dataset.kb),p=players.find(x=>String(x.kb)===b.dataset.kb);openP(p||null,k)}else openP(byId(b.dataset.id))}
   const x=e.target.closest('[data-close]');if(x)x.closest('dialog').close()});
@@ -880,13 +932,17 @@ for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=
 $('addBtn').onclick=()=>{if(KB.ok){location.hash='#spieler';setTimeout(()=>$('q').focus(),50)}else openP(null)};
 
 $('f').onsubmit=e=>{e.preventDefault();
-  const r=$('fRank').value,id=edit?.id||('p'+Date.now().toString(36)),k=form.kb?KB.by.get(String(form.kb)):null;
+  const id=edit?.id||newId(),k=form.kb?KB.by.get(String(form.kb)):null,own=form.status==='Gekauft',was=inSq(edit);
   const d={id,name:$('fName').value.trim(),club:k?team(k):$('fClub').value.trim(),pos:k?(POSN[k.pos]||form.pos):form.pos,prio:form.prio,status:form.status,kb:form.kb||null,
     mw:k?null:num($('fMw').value),paid:num($('fPaid').value),pts:k?null:num($('fPts').value),games:k?null:num($('fGames').value),note:$('fNote').value.trim(),
-    rank:null,altFor:r[0]==='a'?r.slice(1):null,order:edit?.order??Date.now()};
+    wish:$('fWish').checked,sq:!own&&form.status!=='Verloren'&&$('fSq').checked,altFor:$('fAlt').value||null,order:edit?.order??Date.now()};
   if(!d.name){$('fErr').textContent='Bitte einen Namen eingeben.';return}
+  if(inSq(d)&&!was&&sqFull()){$('fErr').textContent=FULL;return}
+  if(d.altFor===d.id)d.altFor=null;
   const i=players.findIndex(p=>p.id===id);if(i<0)players.push(d);else players[i]=d;
-  setRank(d,r[0]==='r'?+r.slice(1):null); // an diese Stelle einfügen, die anderen rücken nach
+  if(own)clearAlt(d);
+  if(was&&d.status==='Verloren'&&edit.status!=='Verloren')lose(d); // Ersatz rückt nach
+  else if(!inSq(d))dropFromLineup(id);
   if(edit&&edit.pos!==d.pos)dropFromLineup(id);
   if(!save()){$('fErr').textContent='Nicht gesichert: Speicher nicht verfügbar.';return}
   $('dlg').close();render();renderPl()};
@@ -896,9 +952,9 @@ $('delBtn').onclick=()=>{if(!edit)return;const b=$('delBtn');
   dropFromLineup(edit.id);save();$('dlg').close();render();renderPl()};
 
 /* ---------- Budget & Backup ---------- */
-$('openSet').onclick=()=>{$('sErr').style.color='';$('sBud').value=set.budget;$('sTop').value=set.top3;$('sA').value=set.sA;$('sB').value=set.sB;$('sC').value=set.sC;$('sOv').value=set.ov??25;$('sOvb').value=set.ovb??5;$('sErr').textContent='';$('sdlg').showModal()};
+$('openSet').onclick=()=>{$('sErr').style.color='';$('sBud').value=set.budget;$('sA').value=set.sA;$('sB').value=set.sB;$('sC').value=set.sC;$('sOv').value=set.ov??25;$('sOvb').value=set.ovb??5;$('sErr').textContent='';$('sdlg').showModal()};
 $('sf').onsubmit=e=>{e.preventDefault();
-  const s={budget:num($('sBud').value)??DEF.budget,top3:num($('sTop').value)??DEF.top3,sA:num($('sA').value)??0,sB:num($('sB').value)??0,sC:num($('sC').value)??0,ov:num($('sOv').value)??25,ovb:num($('sOvb').value)??5};
+  const s={budget:num($('sBud').value)??DEF.budget,sA:num($('sA').value)??0,sB:num($('sB').value)??0,sC:num($('sC').value)??0,ov:num($('sOv').value)??25,ovb:num($('sOvb').value)??5};
   set={...DEF,...set,...s};if(!save()){$('sErr').textContent='Nicht gesichert.';return}$('sdlg').close();calcMB();render();renderPl()};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dump=()=>JSON.stringify({v:1,players,set,lu},null,1);

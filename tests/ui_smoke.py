@@ -53,30 +53,24 @@ def run(shots: str | None = None) -> list[str]:
                         page.screenshot(path=f"{shots}/{name}-{scheme}.png", full_page=False)
 
                 page.goto(url + "index.html")
-                page.wait_for_function("document.querySelectorAll('#tops .row').length>0", timeout=10000)
+                page.wait_for_function("document.querySelectorAll('#wish .row').length>0", timeout=10000)
                 page.wait_for_function("/^\\d+ Spieler/.test(document.querySelector('#plCount').textContent)"
                                        " && document.querySelector('#plCount').textContent!=='0 Spieler'", timeout=15000)
                 shot("1-transfers")
 
-                # Top-Ziele: Anzahl begrenzen, Sterne an und aus
-                tops = lambda: page.eval_on_selector_all("#tops .star.on", "s => s.map(b => b.dataset.star)")
-                assert tops() == ["kimmich", "veerman", "schick"], tops()
-                page.click("#topN button[data-v='2']")
-                assert tops() == ["kimmich", "veerman"], "Anzahl 2: Schick rutscht zu Preis-Leistung"
-                assert page.locator("#vals [data-star=schick]").count() == 1
-                assert "Plan B für Schick" in page.inner_text("#vals"), "Plan B von Schick bleibt sichtbar"
-                page.click("#vals [data-star=schick]")
-                assert "Schon 2 Top-Ziele" in page.inner_text("#topFt"), "Hinweis, wenn alle Plätze belegt sind"
-                page.click("#tops [data-star=kimmich]")
-                assert tops() == ["veerman"], "Stern weg: Veerman rückt auf Platz 1"
-                assert "Ein Platz frei" in page.inner_text("#tops")
-                page.click("#vals [data-star=schick]")
-                assert tops() == ["veerman", "schick"], tops()
-                assert page.inner_text("#potLbl") == "Topf für die Top 2"
-                shot("1b-top-ziele")
-                page.click("#topN button[data-v='3']")
-                page.click("#vals [data-star=kimmich]")
-                assert tops() == ["veerman", "schick", "kimmich"], tops()
+                # Wunschspieler: Stern an und aus. Wer im Kader ist, steht nicht unter „Beobachtet“.
+                wish = lambda: sorted(page.eval_on_selector_all("#mktL .star.on, #wish .star.on", "s => s.map(b => b.dataset.star)"))
+                assert wish() == ["kimmich", "schick", "veerman"], wish()
+                assert page.inner_text("#sqTxt") == "3 von 15", page.inner_text("#sqTxt")
+                assert "Ersatz für Kimmich" in page.inner_text("#vals")
+                page.click("#vPlan [data-star=kimmich]")
+                assert wish() == ["schick", "veerman"], wish()
+                assert page.locator("#vPlan [data-star=kimmich]").count() == 0, "Kimmich (Kader) gehört nicht zu Beobachtet"
+                page.click("#vals [data-star=pavlovic]")
+                assert wish() == ["pavlovic", "schick", "veerman"], wish()
+                shot("1b-wunschspieler")
+                page.click("#vPlan [data-star=pavlovic]")
+                assert page.locator("#vals [data-star=pavlovic]").count() == 1
 
                 # Budget & Backup öffnen und sichern
                 page.click("#openSet")
@@ -101,14 +95,24 @@ def run(shots: str | None = None) -> list[str]:
                 assert page.eval_on_selector("#dlg", "d => d.open"), "Spieler-Dialog öffnet nicht"
                 assert page.inner_text("#kbBox").strip(), "Spieler-Dialog ohne Kennzahlen"
                 shot("3-spieler-dialog")
-                page.keyboard.press("Escape")
+                name = page.input_value("#fName")
+                if not page.is_checked("#fWish"):
+                    page.check("#fWish")
+                    page.click("#saveBtn")
+                    assert not page.eval_on_selector("#dlg", "d => d.open"), "Spieler-Dialog schließt nicht"
+                    page.goto(url + "index.html#plan")
+                    assert name in page.inner_text("#wish"), "Neuer Wunschspieler fehlt in der Liste"
+                else:
+                    page.keyboard.press("Escape")
 
-                # Aufstellung: alle Formationen, einen Spieler als gekauft aufstellen, Spielerblatt, Plan übernehmen
+                # Aufstellung: alle Formationen, Kader unter dem Feld, gekauft und geplant, Ersatz, Bank, höchstens 15
                 page.goto(url + "index.html#aufstellung")
                 for f in page.eval_on_selector_all("#luForm option", "os => os.map(o => o.value)"):
                     page.select_option("#luForm", f)
                     assert page.locator("#pitch .sl").count() == 11, "Formation ohne 11 Plätze"
                 page.select_option("#luForm", "4-4-2")
+                kader = lambda: page.locator("#kader .pi").count()
+                assert kader() == 3 and "3 von 15" in page.inner_text("#kCnt"), page.inner_text("#kCnt")
                 page.locator("#pitch .sl.op").first.click()
                 assert page.eval_on_selector("#pdlg", "d => d.open"), "Platz-Auswahl öffnet nicht"
                 shot("4a-platz-waehlen")
@@ -118,16 +122,41 @@ def run(shots: str | None = None) -> list[str]:
                 page.click("#psAdd")
                 assert page.locator("#pitch .sl.own").count() == 1, "Gekaufter Spieler fehlt auf dem Feld"
                 assert page.inner_text("#luRest") == "192,5", "Restbudget nicht 200 − 7,5"
+                assert kader() == 4, "Gekaufter Spieler fehlt in der Kaderliste"
                 shot("4b-aufstellung")
                 page.locator("#pitch .sl.own").first.click()
                 assert page.eval_on_selector("#cdlg", "d => d.open"), "Spielerblatt öffnet nicht"
                 assert page.locator("#cTiles div").count() == 4, "Spielerblatt ohne die 4 Kennzahlen"
-                shot("4c-spielerblatt")
                 page.locator("#cSt button[data-v=plan]").click()
                 assert page.inner_text("#luRest") == "200", "Geplant zählt nicht gegen das Budget"
                 page.keyboard.press("Escape")
-                page.click("#autoBtn")
-                shot("4-aufstellung")
+
+                # Verloren: der Ersatz rückt auf denselben Platz
+                page.click("#pitch .sl[data-id=kimmich]")
+                assert "Pavlović" in page.inner_text("#cAct"), "Ersatz fehlt im Spielerblatt"
+                page.click("#cAct [data-act=wish]")
+                assert "Stern weg" in page.inner_text("#cAct")
+                shot("4c-spielerblatt")
+                page.click("#cAct [data-act=lost]")
+                assert page.locator("#pitch .sl[data-id=pavlovic]").count() == 1, "Ersatz rückt nicht nach"
+                assert page.locator("#pitch .sl[data-id=kimmich]").count() == 0
+                assert "Kimmich" not in page.inner_text("#kader") and kader() == 4
+
+                # Ersatz entfernen und neu wählen, auf die Bank und wieder aufstellen
+                page.click("#pitch .sl[data-id=veerman]")
+                page.click("#cAct [data-act=alt]")
+                assert page.inner_text("#pt") == "Ersatz für Veerman", page.inner_text("#pt")
+                page.click("#plist [data-none]")
+                assert "Ersatz festlegen" in page.inner_text("#cAct")
+                page.click("#cAct [data-act=alt]")
+                page.locator("#plist .pi[data-kb]").first.click()
+                assert "Ersatz:" in page.inner_text("#cAct")
+                page.click("#cAct [data-act=bench]")
+                assert page.locator("#pitch .sl[data-id=veerman]").count() == 0 and "Bank" in page.inner_text("#cMeta")
+                page.click("#cAct [data-act=in]")
+                assert page.locator("#pitch .sl[data-id=veerman]").count() == 1, "Aufstellen von der Bank klappt nicht"
+                page.keyboard.press("Escape")
+
                 page.click("#optBtn")
                 done = "!document.querySelector('#optSum .busy')"
                 page.wait_for_function(done, timeout=20000)
@@ -140,7 +169,31 @@ def run(shots: str | None = None) -> list[str]:
                 page.wait_for_function(done, timeout=20000)
                 summary = " ".join(page.inner_text("#optSum").split())
                 shot("5-team-auffuellen")
+                if page.is_enabled("#optApply"):
+                    page.click("#optApply")
+                    assert page.locator("#pitch .sl.op").count() == 0, "Team auffüllen lässt Plätze frei"
+                    assert kader() <= 15, "Team auffüllen sprengt den Kader"
+                else:
+                    page.keyboard.press("Escape")
+
+                # Über „Hinzufügen“ auf die Bank, bis der Kader voll ist (15)
+                while kader() < 15:
+                    page.click("#kAdd")
+                    page.locator("#plist .pi[data-kb]").first.click()
+                    page.click("#psAdd")
+                assert "15 von 15" in page.inner_text("#kCnt"), page.inner_text("#kCnt")
+                page.click("#kAdd")
+                assert page.is_visible("#pMsg") and "voll" in page.inner_text("#pMsg"), "Kein Hinweis bei vollem Kader"
+                page.locator("#plist .pi[data-kb]").first.click()
+                assert page.is_visible("#pList") and kader() == 15, "Ein 16. Spieler ließ sich hinzufügen"
                 page.keyboard.press("Escape")
+                if page.is_visible("#autoBtn"):
+                    free = page.locator("#pitch .sl.op").count()
+                    page.click("#autoBtn")
+                    assert page.locator("#pitch .sl.op").count() < free, "Bank füllt keine freien Plätze"
+                shot("4-aufstellung")
+                page.locator("#kader .kh").first.scroll_into_view_if_needed()
+                shot("4d-kader")
                 print(f"[{scheme}] {rows} Zeilen in der Spielerliste, Team auffüllen: {summary[:120]}")
                 ctx.close()
             browser.close()

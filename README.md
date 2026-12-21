@@ -1,6 +1,6 @@
 # Kickbase Transfer-Plan
 
-Kleine Web-App zum Planen von Kickbase-Transfers: Top-Ziele mit Plan B, Max-Gebote, Budget, Aufstellung und eine durchsuchbare Liste aller Bundesliga-Spieler mit Marktwert, Trend, Punkteschnitt, Status und eurem Transfermarkt.
+Kleine Web-App zum Planen von Kickbase-Transfers: Kader mit bis zu 15 gekauften und geplanten Spielern, Wunschspieler mit Ersatz, Max-Gebote, Budget, Aufstellung und eine durchsuchbare Liste aller Bundesliga-Spieler mit Marktwert, Trend, Punkteschnitt, Status und eurem Transfermarkt.
 
 Öffnen: https://maxeytwentyone.github.io/kickbase/
 iPhone: in Safari öffnen → Teilen → „Zum Home-Bildschirm“.
