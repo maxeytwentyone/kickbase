@@ -17,6 +17,24 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 5. **Max' Plan liegt nur auf seinem iPhone**, im localStorage unter `kickbase-plan-v1`, mit Backup per Export. Wenn du das Format änderst, müssen alte Pläne und Backups weiter laden.
 6. **Behaupte über Spieler nichts aus dem Gedächtnis**, etwa zu Sperren, Verletzungen, Rollen oder Wechseln. Prüf vorher Status, `ls`/`lr` und `data/news.json`, bei Bedarf auch das Web. Beispiel: Kimmich war im Dezember gesperrt, ist nach der Pause aber wieder spielberechtigt.
 
+## Wenn Max nach einem Spieler fragt
+
+Max erwartet eine gründliche Recherche vor dem ersten Urteil, nicht nur Schnitt, Marktwert und App-Score (Rückmeldung vom 23.12.2026). Geh vor einer Empfehlung alle Punkte durch, mit `data/` und Websuche:
+
+1. **Einsätze:** Starts und Einwechslungen trennen (`g` gegen `tp`/`ap`). Kurze Einsätze drücken den Schnitt.
+2. **Grund für den Schnitt:** Verletzung, Sperre, neue Rolle oder wirklich schwach? Dazu die letzten 2–3 Saisons: Einsätze, Minuten, Tore, Vorlagen.
+3. **Rolle:** Wo hat er zuletzt gespielt, welche Positionen kann er, wer konkurriert, wer fällt wie lange aus? Was passiert, wenn alle fit sind?
+4. **Verein:** Was holen vergleichbare Spieler im selben Team? Spieler von Spitzenteams haben mehr Potenzial.
+5. **Verletzungen:** Häufigkeit und Schwere, nicht nur der aktuelle Status.
+6. **Programm:** Gegner und Zahl der Spiele im gefragten Zeitraum nachzählen.
+7. **Marktwert:** Verlauf und warum er gerade so steht. Vergleich mit Spielern in ähnlicher Rolle.
+8. **Preis in der Liga:** Knappheit (12 Manager), übliche Aufschläge, Ablaufzeit. Alternativen zählen nur, wenn sie zu haben sind.
+9. **Vertrag und Wechselgerüchte.**
+
+Dann ein klares Gebot mit Obergrenze, die Gründe und was unsicher ist. Ändert sich das Urteil nach einem Einwand, sag, welche neue Tatsache den Ausschlag gibt.
+
+**Kickbase-Grundlagen** (von Ratgeberseiten, nicht offiziell geprüft, Stand 23.12.2026): Tore zählen nach der tatsächlich gespielten Position (TW 120, ABW 100, MF 90, ST 80). Marktwerte ändern sich täglich gegen 22 Uhr, vor allem durch Nachfrage. Wer beim Anpfiff des ersten Spiels eines Spieltags im Minus ist, bekommt für den Spieltag keine Punkte.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -33,7 +51,7 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 
 `{v, updated, market_updated, teams: {Vereins-ID: Name}, players: [...], market: [...], fmd: [Spieltage der Form], li: {Vereins-ID: {d, s}}}`
 
-- **Spieler:** `id`, `n` (voller Name), `ln` (Nachname), `t` (Vereins-ID), `pos` (1 TW, 2 ABW, 3 MF, 4 ST), `st` (Status), `mv` (Marktwert), `d` (Änderung seit gestern), `mvt` (Trend 0/1/2), `ap` (Punkteschnitt), `tp` (Gesamtpunkte), `g` (Einsätze), `sx` (Statustext), `dts` (Profil vom), `apd` (Schnitt beim Laden des Profils), `w`/`wd` (Marktwert-Änderung über `wd` Tage, höchstens 7), `ls` (LigaInsider: 1 Startelf, 0 Kader, −1 fehlt, null keine Aussage), `lr` (Grund), `lu` (LigaInsider-Pfad), `f` (Punkte der letzten Spieltage).
+- **Spieler:** `id`, `n` (voller Name), `ln` (Nachname), `t` (Vereins-ID), `pos` (1 TW, 2 ABW, 3 MF, 4 ST), `st` (Status), `mv` (Marktwert), `d` (Änderung seit gestern), `mvt` (Trend 0/1/2), `ap` (Punkteschnitt), `tp` (Gesamtpunkte), `g` (`smc` aus dem Profil, sehr wahrscheinlich nur Startelf-Einsätze; alle Einsätze = `tp`/`ap`), `sx` (Statustext), `dts` (Profil vom), `apd` (Schnitt beim Laden des Profils), `w`/`wd` (Marktwert-Änderung über `wd` Tage, höchstens 7), `ls` (LigaInsider: 1 Startelf, 0 Kader, −1 fehlt, null keine Aussage), `lr` (Grund), `lu` (LigaInsider-Pfad), `f` (Punkte der letzten Spieltage).
 - **Markt:** `id`, `prc` (Preis), `exp` (Ablauf), `kb` (true = von Kickbase gelistet). Managernamen werden nicht gespeichert.
 - **Aufstellungen (`li`):** je Verein die geltende voraussichtliche Startelf von LigaInsider, `s` = Kickbase-IDs, `d` = Datum (deutsche Zeit), an dem sie zuletzt auf der Seite stand. Nach seinem Spiel zeigt LigaInsider für einen Verein bis zur nächsten Prognose keine Aufstellung (in der Winterpause wochenlang). Dann behält `apply_lineups` die letzte, `ls` = 1 kommt aus `s`. Ausfälle (`ls` −1, `lr`) kommen immer von der aktuellen Seite. Fehlt einem Verein `li` ganz, holt `recover_lineups` die letzte aus der git-Historie (die Action checkt dafür 30 Commits aus).
 - **Status:** 0 fit, 1 verletzt, 2 angeschlagen, 4 Aufbautraining, 8 Rot, 16 Gelb-Rot, 32 Gelb-Sperre, 128 nicht mehr in der Liga, 256 abwesend.
@@ -76,6 +94,7 @@ Max schreibt Deutsch und nutzt meist die Claude-App auf dem iPhone. Die Kickbase
 
 - **Startzeit:** GitHub startet geplante Läufe zurzeit 5–10 Stunden zu spät, vom 17. bis 20.12. etwa zwischen 12 und 13 Uhr statt um 7 Uhr. Das liegt an GitHub (laut Doku keine Garantie, bei Last verzögert oder ausgelassen), nicht am Workflow. Deshalb gibt es den externen Wecker mit `mode=daily`, Anleitung im README. Ob Max ihn eingerichtet hat, zeigen die Läufe: Event `workflow_dispatch` gegen 6:55 Uhr. Der spätere Ersatzlauf von GitHub endet dann mit „Tageslauf: Kickbase wurde heute schon abgefragt“.
 - **LigaInsider-Aufstellungen:** Der Rückgang am 19./20.12. (16, dann 6 von 18) war kein Parser-Fehler. LigaInsider zeigt nach dem Spiel eines Vereins keine Aufstellung mehr: Am 19.12. fehlten genau Bayern und Bremen (Freitagsspiel), am 20.12. hatten nur die 6 Sonntagsvereine noch eine. Seit dem 21.12. behält das Skript die letzte erkannte Aufstellung je Verein (`li`). Für die Winterpause holt es sie beim ersten Lauf aus der git-Historie (Bayern/Bremen 18.12., Samstag 19.12., Sonntag 20.12.).
+- **Offen:** Die App behandelt `g` als alle Einsätze („Ø aus 3 Spielen“, „3 Einsätze in der Saison“, Einsatzchance, vermutlich auch der Score). Am 23.12. lag `tp`/`ap` bei 161 von 240 Profilen klar über `g`. Max ist gefragt, ob das korrigiert werden soll.
 - **Offen:** Die „Startelf“ von LigaInsider ist zu groß: Je Verein stehen 10–16 Spieler mit `ls` = 1, im Schnitt 13 statt 11 (Bayern am 18.12.: 16, davon 8 Abwehrspieler). Vermutlich liest der Parser die Alternativen je Position mit, die LigaInsider in der Aufstellung zeigt. Zu klären an einer echten Vereinsseite, sobald die Prognosen für Spieltag 15 Anfang Januar erscheinen. www.ligainsider.de ist in Cloud-Sessions normalerweise gesperrt.
 - `KICKBASE_LEAGUE` hat Max am 21.12.2026 angelegt (Wert: Teil des Liganamens). Es passt: Der Lauf vom 22.12. hat 22 Spieler vom Transfermarkt geholt. Den geplanten Lauf vom 21.12. hat GitHub ganz ausfallen lassen, der vom 22.12. kam um 14 Uhr.
 - Spielerprofile: 25 pro Lauf, am 20.12. waren 175 von 296 Kandidaten erfasst.
